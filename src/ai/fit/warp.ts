@@ -29,8 +29,8 @@ function plane(p: Pair, aspect: number): PanelMap["map"] {
   const f = spline(p.from, p.to.map(([x, y]) => [x * aspect, y] as Point));
   return (u, v) => { const [x, y] = f(u, v); return [x / aspect, y]; };
 }
-/** The 3D shirt has a collar of its own over the front, never cut exactly like the one in the photo. Cloth under the photo's collar is read from just below it instead, so no second collar is printed on the chest. Lengths in widths of the neck. */
-const LEAF = { deep: 0.66, in: 0.1, full: 0.2, out: 0.54, edge: 0.68, squeeze: 0.35 };
+/** The 3D shirt has a collar of its own over the front, never cut exactly like the one in the photo. Cloth under the photo's collar is read from just below it instead, so no second collar is printed on the chest. Little of it is read twice, or a print close to the collar would show up a second time. Lengths in widths of the neck. */
+const LEAF = { deep: 0.58, in: 0.1, full: 0.2, out: 0.54, edge: 0.68, squeeze: 0.1 };
 function underCollar(map: PanelMap["map"], m: Marks, aspect: number): PanelMap["map"] {
   const cx = (m.neckL[0] + m.neckR[0]) / 2, top = (m.neckL[1] + m.neckR[1]) / 2, wide = Math.hypot((m.neckR[0] - m.neckL[0]) * aspect, m.neckR[1] - m.neckL[1]);
   return (u, v) => {
@@ -72,10 +72,11 @@ function trunk(body: Island, m: Marks, outline: Point[], aspect: number): PanelM
   // The hem as it is seen between its corners. Where the outline is torn or covered, the straight line through the three points holds.
   const x0 = q.hemL[0], x1 = q.hemR[0], line: Point[] = [q.hemL, q.hemC, q.hemR], seen = rim(loop, x0, x1, false).map(([x, y]): Point => { const e = (2 * (x - x0)) / (x1 - x0) - 1, y0 = q.hemC[1] + (e < 0 ? q.hemL[1] - q.hemC[1] : q.hemR[1] - q.hemC[1]) * e * e, room = (x1 - x0) * 0.07; return [x, Math.abs(y - y0) < room ? y : y0]; }), bottom = seen.length > 8 ? seen.map((p, i): Point => { const n = seen.slice(Math.max(0, i - 2), i + 3); return [p[0], n.reduce((a, z) => a + z[1], 0) / n.length]; }) : line;
   const size = Math.abs(q.hemC[1] - q.neckL[1]);
-  // An armpit that can be seen comes to its place, by letting the cloth above it be a little longer or shorter than on the pattern.
+  // An armpit that can be seen comes to its place, by letting the cloth above it be a little longer or shorter than on the pattern. Only beside the seams: the chest keeps its lengths, or deep armholes would carry its print up to the shoulder.
   const seenPits = (["armpitL", "armpitR"] as const).filter((n) => distance(loop[nearest(loop, q[n])], q[n]) < 0.02), share = (y: number, a: number, z: number) => (y - a) / (z - a), wants = seenPits.map((n) => Math.log(Math.max(0.05, share(q[n][1], yAt(photoTop, q[n][0]), yAt(bottom, q[n][0])))) / Math.log(share(b[n][1], yAt(topOf, b[n][0]), yAt(hem, b[n][0])))), bend = wants.length ? Math.min(1.7, Math.max(0.6, wants.reduce((x, y) => x + y, 0) / wants.length)) : 1;
+  const half = (b.armpitR[0] - b.armpitL[0]) / 2, beside = (u: number) => { const w = Math.min(1, Math.max(0, (Math.abs(u - mid) / half - 0.72) / 0.26)); return 1 + (bend - 1) * w * w * (3 - 2 * w); };
   return (u, v) => {
-    const t0 = yAt(topOf, u), t1 = yAt(hem, u), yTop = yAt(photoTop, across(u, t0)), yLow = yAt(bottom, across(u, t1)) - size * 0.004, f = (v - t0) / (t1 - t0), y = yTop + size * 0.006 + (f > 0 && f < 1 ? f ** bend : f) * (yLow - yTop - size * 0.006);
+    const t0 = yAt(topOf, u), t1 = yAt(hem, u), yTop = yAt(photoTop, across(u, t0)), yLow = yAt(bottom, across(u, t1)) - size * 0.004, f = (v - t0) / (t1 - t0), y = yTop + size * 0.006 + (f > 0 && f < 1 ? f ** beside(u) : f) * (yLow - yTop - size * 0.006);
     return back(across(u, v), y);
   };
 }

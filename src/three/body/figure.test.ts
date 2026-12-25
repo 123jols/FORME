@@ -19,11 +19,13 @@ function setup() {
   const group = new Group(), cloth = new Map<string, MeshBasicMaterial>();
   const wardrobe: Wardrobe = { group, hidden: new Uint8Array(data.vertexCount), lift: 0, update: () => Promise.resolve(), bodyChanged: () => undefined, dispose: () => undefined };
   const figure = new Figure(data, { invalidate: () => undefined, onHidden: () => undefined, anisotropy: 1, reducedMotion: false });
+  // Head, neck and hands are drawn finer than the rest, so the full count comes from the body before anything is left out.
+  const all = figure.mesh.geometry.drawRange.count;
   figure.setWardrobe(wardrobe); figure.setPose("pocket");
   return {
     figure, run: () => { for (let i = 0; i < 200; i++) figure.tick(1 / 60); },
     /** All of the body is drawn: no finger left out, nothing cut at a pocket. */
-    whole: () => figure.mesh.geometry.drawRange.count === data.index.length * 4,
+    whole: () => figure.mesh.geometry.drawRange.count === all,
     show(id: string, solid = true) {
       let m = cloth.get(id);
       if (!m) { cloth.set(id, m = new MeshBasicMaterial()); const g = new Group(); g.userData.garmentId = id; g.add(new SkinnedMesh(new BufferGeometry(), m)); group.add(g); }

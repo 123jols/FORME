@@ -14,6 +14,8 @@ const ORIGIN = "http://forme.test", API = join(import.meta.dirname, "..", "..", 
 const OPEN = new Set([
   "GET auth/session", "POST auth/sign-in", "POST auth/sign-up", "POST auth/sign-out", "POST auth/password", "GET auth/confirm", "GET cron", "GET media/[...path]", "GET shared/[token]",
   "GET posts", "GET posts/[id]", "GET posts/[id]/comments", "GET people/[who]", "GET jobs", "GET jobs/[id]", "POST jobs/[id]", "DELETE jobs/[id]",
+  // Shop to Closet works for guests: limited per address, and pictures only through links this server signed.
+  "GET shop/image", "POST shop/link",
 ]);
 type Handler = (request: Request, context: { params: Promise<object> }) => Promise<Response>;
 interface Route { path: string; method: string; handler: Handler }
