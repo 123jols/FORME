@@ -1,0 +1,43 @@
+1:"$Sreact.fragment"
+4:"/FORME/_next/static/chunks/1zbpjcg6iml75.js"
+5:"/FORME/_next/static/chunks/41rp_cgq7pwzb.js"
+6:"/FORME/_next/static/chunks/42t-yugq7kx-b.js"
+7:"/FORME/_next/static/chunks/3n__3rpv8-t1l.js"
+8:"/FORME/_next/static/chunks/2gqf8lut32nzh.js"
+9:I[39756,["$4","$5","$6","$7","$8"],"default"]
+a:I[37457,["$4","$5","$6","$7","$8"],"default"]
+d:"/FORME/_next/static/chunks/451h5w5473-q6.js"
+e:I[30962,["$4","$5","$6","$7","$8","$d"],"ToStudio"]
+f:I[97367,["$4","$5","$6","$7","$8"],"OutletBoundary"]
+10:"$Sreact.suspense"
+12:"ViewportBoundary"
+13:I[97367,["$4","$5","$6","$7","$8"],"$12"]
+15:"MetadataBoundary"
+16:I[97367,["$4","$5","$6","$7","$8"],"$15"]
+18:I[68027,["$4","$5","$6","$7","$8"],"default",1]
+:HL["/FORME/_next/static/chunks/17hxs14-qiqzt.css","style"]
+:HL["/FORME/_next/static/media/0344c0a4a9df02b3-s.p.171shbaxyastj.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/FORME/_next/static/media/73c8302d2fdfe340-s.p.30xqm3yldpj47.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/FORME/_next/static/media/9f5be66613d9c872-s.p.27korwsf9c79u.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/FORME/_next/static/media/d236bb4c0caf68e4-s.p.14og3_uq6yls0.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/FORME/_next/static/media/faf223fcebdab05f-s.p.0rrr4v4rsoo3q.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+b:X
+c:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Le",null,{}],[["$","script","script-0",{"src":"/FORME/_next/static/chunks/451h5w5473-q6.js","async":true,"nonce":"$undefined"}]],["$","$Lf",null,{"children":["$","$10",null,{"name":"Next.MetadataOutlet","children":"$@11"}]}]]}],"p":false,"v":null}}]]
+3:[["children",{"s":"wardrobe","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$La",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$b"},"c":"$Qc"}]]
+0:{"P":null,"c":["","wardrobe",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/FORME/_next/static/chunks/17hxs14-qiqzt.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/FORME/_next/static/chunks/1zbpjcg6iml75.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/FORME/_next/static/chunks/41rp_cgq7pwzb.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/FORME/_next/static/chunks/42t-yugq7kx-b.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/FORME/_next/static/chunks/3n__3rpv8-t1l.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/FORME/_next/static/chunks/2gqf8lut32nzh.js","async":true,"nonce":"$undefined"}]],"$L2"]}],"p":false,"v":null},"c":"$Q3"},"h":{"r":["$","$1","h",{"children":[null,["$","$L13",null,{"children":"$L14"}],["$","$L16",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$10",null,{"name":"Next.Metadata","children":"$L17"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$18",[["$","link","0",{"rel":"stylesheet","href":"/FORME/_next/static/chunks/17hxs14-qiqzt.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"GKHaJUtLzkAcautMliyMh"}
+19:I[71605,["$4","$5","$6","$7","$8"],"StageHost"]
+1a:I[80571,["$4","$5","$6","$7","$8"],"DesktopNav"]
+1b:"/FORME/_next/static/chunks/2jd0iowr5dzzr.js"
+1c:I[53362,["$4","$5","$6","$7","$8","$1b"],"default"]
+1d:I[22016,["$4","$5","$6","$7","$8"],""]
+1e:I[80571,["$4","$5","$6","$7","$8"],"MobileNav"]
+1f:I[20342,["$4","$5","$6","$7","$8"],"PasteCatcher"]
+20:I[29834,["$4","$5","$6","$7","$8"],"Toaster"]
+21:I[83393,["$4","$5","$6","$7","$8"],"AppState"]
+22:I[8892,["$4","$5","$6","$7","$8"],"ServiceWorker"]
+b:C
+2:["$","html",null,{"lang":"en","className":"ERhr7W_variable q_OGGa_variable ZqMpYa_variable A3dc1a_variable","data-appearance":"porcelain","suppressHydrationWarning":true,"children":["$","body",null,{"children":[["$","a",null,{"href":"#content","className":"btn-solid sr-only z-notice focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:grid focus:min-h-hit focus:place-items-center","children":"Skip to content"}],["$","$10",null,{"fallback":null,"children":["$","$L19",null,{}]}],["$","$10",null,{"fallback":null,"children":["$","$L1a",null,{}]}],["$","div",null,{"id":"content","tabIndex":-1,"className":"outline-none","children":["$","$L9",null,{"parallelRouterKey":"children","error":"$1c","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/FORME/_next/static/chunks/2jd0iowr5dzzr.js","async":true,"nonce":"$undefined"}]],"template":["$","$La",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"mx-auto grid min-h-dvh max-w-xl content-center gap-4 px-gutter","children":[["$","h1",null,{"className":"font-display text-title","children":"No page here"}],["$","p",null,{"className":"text-ink-soft","children":"The address may be mistyped, or the look was removed."}],["$","$L1d",null,{"href":"/","className":"btn justify-self-start underline","children":"Open the studio"}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","$10",null,{"fallback":null,"children":["$","$L1e",null,{}]}],["$","$L1f",null,{}],["$","$L20",null,{}],["$","$L21",null,{}],["$","$L22",null,{}]]}]}]
+14:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#F8F8F7"}]]
+23:I[27201,["$4","$5","$6","$7","$8"],"IconMark"]
+11:null
+17:[["$","title","0",{"children":"Studio, FORME"}],["$","meta","1",{"name":"description","content":"Dress a faceless mannequin with your proportions, keep your closet, and make fashion posters."}],["$","meta","2",{"name":"application-name","content":"FORME"}],["$","link","3",{"rel":"manifest","href":"/FORME/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","4",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","5",{"name":"apple-mobile-web-app-title","content":"FORME"}],["$","meta","6",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","7",{"rel":"icon","href":"/FORME/icons/icon.svg"}],["$","link","8",{"rel":"apple-touch-icon","href":"/FORME/icons/apple-touch-icon.png"}],["$","$L23","9",{}]]

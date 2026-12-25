@@ -1,0 +1,1774 @@
+{
+ "version": 1,
+ "garments": [
+  {
+   "id": "tee-heavyweight",
+   "name": "Heavyweight tee",
+   "label": "White crewneck T-shirt",
+   "slot": "top",
+   "type": "T-shirt",
+   "fabric": "jersey",
+   "fabrics": [
+    "jersey",
+    "cotton",
+    "linen"
+   ],
+   "colors": [
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f1f0ec"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1b1c"
+    },
+    {
+     "id": "bone",
+     "name": "Bone",
+     "hex": "#ddd5c5"
+    },
+    {
+     "id": "grey",
+     "name": "Grey marl",
+     "hex": "#8f9091"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#232c3f"
+    }
+   ],
+   "defaultColor": "white",
+   "layer": 4,
+   "tags": [
+    "oversized",
+    "crewneck",
+    "basic"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    500,
+    1800
+   ],
+   "glb": "/FORME/assets/garments/tee-heavyweight.glb",
+   "thumb": "/FORME/assets/thumbs/tee-heavyweight.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "tuck",
+    "hang"
+   ],
+   "gsm": 240
+  },
+  {
+   "id": "retro-sneakers",
+   "name": "Retro sneakers",
+   "label": "White retro sneakers",
+   "slot": "shoes",
+   "type": "sneakers",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede",
+    "canvas"
+   ],
+   "colors": [
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f0eee8"
+    },
+    {
+     "id": "cream",
+     "name": "Cream",
+     "hex": "#e6dcc8"
+    },
+    {
+     "id": "grey",
+     "name": "Grey",
+     "hex": "#8b8a86"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1d1d1e"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#28324a"
+    }
+   ],
+   "defaultColor": "white",
+   "layer": 1,
+   "tags": [
+    "retro",
+    "low-top",
+    "lace-up"
+   ],
+   "warmth": 1,
+   "breathable": false,
+   "formality": 1,
+   "estimatePHP": [
+    2500,
+    7000
+   ],
+   "glb": "/FORME/assets/garments/retro-sneakers.glb",
+   "thumb": "/FORME/assets/thumbs/retro-sneakers.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": [],
+   "lift": 1.7
+  },
+  {
+   "id": "wide-denim",
+   "name": "Wide-leg denim",
+   "label": "Light-wash wide denim",
+   "slot": "bottom",
+   "type": "wide-leg denim",
+   "fabric": "denim",
+   "fabrics": [
+    "denim",
+    "twill",
+    "canvas"
+   ],
+   "colors": [
+    {
+     "id": "light-wash",
+     "name": "Light wash",
+     "hex": "#9db1bd"
+    },
+    {
+     "id": "light-blue",
+     "name": "Light blue",
+     "hex": "#a7c1d6"
+    },
+    {
+     "id": "mid-wash",
+     "name": "Mid wash",
+     "hex": "#5f7d9d"
+    },
+    {
+     "id": "indigo",
+     "name": "Raw indigo",
+     "hex": "#2b3550"
+    },
+    {
+     "id": "washed-charcoal",
+     "name": "Washed charcoal",
+     "hex": "#59524d"
+    },
+    {
+     "id": "black",
+     "name": "Washed black",
+     "hex": "#29292b"
+    },
+    {
+     "id": "ecru",
+     "name": "Ecru",
+     "hex": "#e4ddcd"
+    }
+   ],
+   "defaultColor": "light-wash",
+   "layer": 3,
+   "tags": [
+    "wide-leg",
+    "denim",
+    "five-pocket"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    1200,
+    4500
+   ],
+   "glb": "/FORME/assets/garments/wide-denim.glb",
+   "thumb": "/FORME/assets/thumbs/wide-denim.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "break",
+    "hang"
+   ],
+   "gsm": 420
+  },
+  {
+   "id": "watch-silver",
+   "name": "Steel watch",
+   "label": "Silver wristwatch",
+   "slot": "accessory",
+   "zone": "wrist",
+   "type": "watch",
+   "fabric": "metal",
+   "fabrics": [
+    "metal"
+   ],
+   "colors": [
+    {
+     "id": "silver",
+     "name": "Silver",
+     "hex": "#c9c9c6"
+    }
+   ],
+   "defaultColor": "silver",
+   "layer": 0,
+   "tags": [
+    "steel",
+    "bracelet",
+    "minimal"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    1500,
+    9000
+   ],
+   "glb": "/FORME/assets/garments/watch-silver.glb",
+   "thumb": "/FORME/assets/thumbs/watch-silver.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "court-sneakers",
+   "name": "Court sneakers",
+   "label": "White court sneakers",
+   "slot": "shoes",
+   "type": "sneakers",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede",
+    "canvas"
+   ],
+   "colors": [
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f3f2ee"
+    },
+    {
+     "id": "bone",
+     "name": "Bone",
+     "hex": "#ddd4c2"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1c1c1d"
+    }
+   ],
+   "defaultColor": "white",
+   "layer": 1,
+   "tags": [
+    "court",
+    "low-top",
+    "chunky",
+    "minimal"
+   ],
+   "warmth": 1,
+   "breathable": false,
+   "formality": 1,
+   "estimatePHP": [
+    2500,
+    8000
+   ],
+   "glb": "/FORME/assets/garments/court-sneakers.glb",
+   "thumb": "/FORME/assets/thumbs/court-sneakers.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": [],
+   "lift": 2.4
+  },
+  {
+   "id": "tech-sneakers",
+   "name": "Technical runners",
+   "label": "Technical sneakers",
+   "slot": "shoes",
+   "type": "running shoes",
+   "fabric": "nylon",
+   "fabrics": [
+    "nylon",
+    "knit",
+    "canvas"
+   ],
+   "colors": [
+    {
+     "id": "graphite",
+     "name": "Graphite",
+     "hex": "#54565a"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1b1c"
+    },
+    {
+     "id": "stone",
+     "name": "Stone",
+     "hex": "#c9c3b6"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#565a45"
+    }
+   ],
+   "defaultColor": "graphite",
+   "layer": 1,
+   "tags": [
+    "technical",
+    "running",
+    "mesh"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    3000,
+    9500
+   ],
+   "glb": "/FORME/assets/garments/tech-sneakers.glb",
+   "thumb": "/FORME/assets/thumbs/tech-sneakers.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": [],
+   "lift": 2.7
+  },
+  {
+   "id": "loafers",
+   "name": "Penny loafers",
+   "label": "Leather loafers",
+   "slot": "shoes",
+   "type": "loafers",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1a1919"
+    },
+    {
+     "id": "brown",
+     "name": "Brown",
+     "hex": "#55331f"
+    },
+    {
+     "id": "oxblood",
+     "name": "Oxblood",
+     "hex": "#431a1c"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 1,
+   "tags": [
+    "loafers",
+    "lug sole",
+    "slip-on"
+   ],
+   "warmth": 1,
+   "breathable": false,
+   "formality": 3,
+   "estimatePHP": [
+    2500,
+    9000
+   ],
+   "glb": "/FORME/assets/garments/loafers.glb",
+   "thumb": "/FORME/assets/thumbs/loafers.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": [],
+   "lift": 2.65
+  },
+  {
+   "id": "chelsea-boots",
+   "name": "Chelsea boots",
+   "label": "Black leather boots",
+   "slot": "shoes",
+   "type": "chelsea boots",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1a1a"
+    },
+    {
+     "id": "brown",
+     "name": "Dark brown",
+     "hex": "#46301f"
+    },
+    {
+     "id": "tan",
+     "name": "Tan",
+     "hex": "#94683f"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 1,
+   "tags": [
+    "boots",
+    "ankle",
+    "pull-on"
+   ],
+   "warmth": 2,
+   "breathable": false,
+   "formality": 2,
+   "estimatePHP": [
+    3500,
+    12000
+   ],
+   "glb": "/FORME/assets/garments/chelsea-boots.glb",
+   "thumb": "/FORME/assets/thumbs/chelsea-boots.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": [],
+   "lift": 2.05
+  },
+  {
+   "id": "glasses-black",
+   "name": "Square glasses",
+   "label": "Black acetate glasses",
+   "slot": "accessory",
+   "zone": "face",
+   "type": "glasses",
+   "fabric": "acetate",
+   "fabrics": [
+    "acetate"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#141415"
+    },
+    {
+     "id": "tortoise",
+     "name": "Dark brown",
+     "hex": "#3a2417"
+    },
+    {
+     "id": "smoke",
+     "name": "Smoke",
+     "hex": "#55585c"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 8,
+   "tags": [
+    "glasses",
+    "acetate",
+    "square"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    500,
+    6000
+   ],
+   "glb": "/FORME/assets/garments/glasses-black.glb",
+   "thumb": "/FORME/assets/thumbs/glasses-black.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "belt-black",
+   "name": "Leather belt",
+   "label": "Black leather belt",
+   "slot": "accessory",
+   "zone": "waist",
+   "type": "belt",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1a19"
+    },
+    {
+     "id": "brown",
+     "name": "Brown",
+     "hex": "#4a2f20"
+    },
+    {
+     "id": "tan",
+     "name": "Tan",
+     "hex": "#94683f"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 5,
+   "tags": [
+    "belt",
+    "leather",
+    "silver buckle"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    400,
+    3500
+   ],
+   "glb": "/FORME/assets/garments/belt-black.glb",
+   "thumb": "/FORME/assets/thumbs/belt-black.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "earphones-wired",
+   "name": "Wired earphones",
+   "label": "White wired earphones",
+   "slot": "accessory",
+   "zone": "ears",
+   "type": "earphones",
+   "fabric": "rubber",
+   "fabrics": [
+    "rubber"
+   ],
+   "colors": [
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f2f1ed"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1c1c1d"
+    }
+   ],
+   "defaultColor": "white",
+   "layer": 9,
+   "tags": [
+    "wired",
+    "earphones"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    200,
+    1500
+   ],
+   "glb": "/FORME/assets/garments/earphones-wired.glb",
+   "thumb": "/FORME/assets/thumbs/earphones-wired.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "cap",
+   "name": "Six-panel cap",
+   "label": "Washed black cap",
+   "slot": "accessory",
+   "zone": "head",
+   "type": "baseball cap",
+   "fabric": "cotton",
+   "fabrics": [
+    "cotton",
+    "twill",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Washed black",
+     "hex": "#232324"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#252d3e"
+    },
+    {
+     "id": "stone",
+     "name": "Stone",
+     "hex": "#c7bfae"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#51533e"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 9,
+   "tags": [
+    "cap",
+    "six-panel",
+    "curved brim"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    300,
+    2000
+   ],
+   "glb": "/FORME/assets/garments/cap.glb",
+   "thumb": "/FORME/assets/thumbs/cap.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "chain",
+   "name": "Curb chain",
+   "label": "Silver curb chain",
+   "slot": "accessory",
+   "zone": "neck",
+   "type": "necklace",
+   "fabric": "metal",
+   "fabrics": [
+    "metal"
+   ],
+   "colors": [
+    {
+     "id": "silver",
+     "name": "Silver",
+     "hex": "#cfcfcc"
+    }
+   ],
+   "defaultColor": "silver",
+   "layer": 8,
+   "tags": [
+    "chain",
+    "silver",
+    "curb"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    300,
+    5000
+   ],
+   "glb": "/FORME/assets/garments/chain.glb",
+   "thumb": "/FORME/assets/thumbs/chain.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "tote-bag",
+   "name": "Canvas tote",
+   "label": "Natural canvas tote",
+   "slot": "accessory",
+   "zone": "hand",
+   "type": "tote bag",
+   "fabric": "canvas",
+   "fabrics": [
+    "canvas",
+    "denim",
+    "leather"
+   ],
+   "colors": [
+    {
+     "id": "natural",
+     "name": "Natural",
+     "hex": "#e3dccb"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#222223"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#5a5c48"
+    }
+   ],
+   "defaultColor": "natural",
+   "layer": 9,
+   "tags": [
+    "bag",
+    "tote",
+    "canvas"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    200,
+    2500
+   ],
+   "glb": "/FORME/assets/garments/tote-bag.glb",
+   "thumb": "/FORME/assets/thumbs/tote-bag.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "leather-jacket-brown",
+   "name": "Leather blouson",
+   "label": "Brown leather jacket",
+   "slot": "outerwear",
+   "type": "leather jacket",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "chocolate",
+     "name": "Chocolate",
+     "hex": "#3b2a22"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1a1a"
+    },
+    {
+     "id": "tan",
+     "name": "Tan",
+     "hex": "#8a5f3d"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#45452f"
+    }
+   ],
+   "defaultColor": "chocolate",
+   "layer": 6,
+   "tags": [
+    "leather",
+    "blouson",
+    "zip",
+    "boxy"
+   ],
+   "warmth": 3,
+   "breathable": false,
+   "formality": 2,
+   "estimatePHP": [
+    2500,
+    15000
+   ],
+   "glb": "/FORME/assets/garments/leather-jacket-brown.glb",
+   "thumb": "/FORME/assets/thumbs/leather-jacket-brown.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "hang"
+   ],
+   "gsm": 750
+  },
+  {
+   "id": "slides",
+   "name": "Moulded slides",
+   "label": "Black rubber slides",
+   "slot": "shoes",
+   "type": "slides",
+   "fabric": "rubber",
+   "fabrics": [
+    "rubber"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1d1d1e"
+    },
+    {
+     "id": "bone",
+     "name": "Bone",
+     "hex": "#d8d0c0"
+    },
+    {
+     "id": "clay",
+     "name": "Clay",
+     "hex": "#8d6a55"
+    },
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#efeeea"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 1,
+   "tags": [
+    "slides",
+    "slippers",
+    "open toe"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    250,
+    2500
+   ],
+   "glb": "/FORME/assets/garments/slides.glb",
+   "thumb": "/FORME/assets/thumbs/slides.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": [],
+   "lift": 2.6
+  },
+  {
+   "id": "beanie",
+   "name": "Ribbed beanie",
+   "label": "Grey ribbed beanie",
+   "slot": "accessory",
+   "zone": "head",
+   "type": "beanie",
+   "fabric": "knit",
+   "fabrics": [
+    "knit",
+    "wool"
+   ],
+   "colors": [
+    {
+     "id": "grey",
+     "name": "Charcoal",
+     "hex": "#3b3d40"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1c1c1d"
+    },
+    {
+     "id": "cream",
+     "name": "Cream",
+     "hex": "#ded5c3"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#50523d"
+    }
+   ],
+   "defaultColor": "grey",
+   "layer": 9,
+   "tags": [
+    "beanie",
+    "knit",
+    "cuffed"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    200,
+    1500
+   ],
+   "glb": "/FORME/assets/garments/beanie.glb",
+   "thumb": "/FORME/assets/thumbs/beanie.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "rings",
+   "name": "Signet and band",
+   "label": "Silver rings",
+   "slot": "accessory",
+   "type": "rings",
+   "fabric": "metal",
+   "fabrics": [
+    "metal"
+   ],
+   "colors": [
+    {
+     "id": "silver",
+     "name": "Silver",
+     "hex": "#cfcfcc"
+    }
+   ],
+   "defaultColor": "silver",
+   "layer": 0,
+   "tags": [
+    "rings",
+    "silver",
+    "signet"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    200,
+    4000
+   ],
+   "glb": "/FORME/assets/garments/rings.glb",
+   "thumb": "/FORME/assets/thumbs/rings.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "bracelet",
+   "name": "Curb bracelet",
+   "label": "Silver curb bracelet",
+   "slot": "accessory",
+   "type": "bracelet",
+   "fabric": "metal",
+   "fabrics": [
+    "metal"
+   ],
+   "colors": [
+    {
+     "id": "silver",
+     "name": "Silver",
+     "hex": "#cfcfcc"
+    }
+   ],
+   "defaultColor": "silver",
+   "layer": 0,
+   "tags": [
+    "bracelet",
+    "silver",
+    "curb"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    300,
+    5000
+   ],
+   "glb": "/FORME/assets/garments/bracelet.glb",
+   "thumb": "/FORME/assets/thumbs/bracelet.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "wallet",
+   "name": "Card case",
+   "label": "Brown leather card case",
+   "slot": "accessory",
+   "type": "wallet",
+   "fabric": "leather",
+   "fabrics": [
+    "leather",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "brown",
+     "name": "Dark brown",
+     "hex": "#46291f"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1a19"
+    },
+    {
+     "id": "tan",
+     "name": "Tan",
+     "hex": "#94683f"
+    }
+   ],
+   "defaultColor": "brown",
+   "layer": 0,
+   "tags": [
+    "wallet",
+    "card case",
+    "leather"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    300,
+    3500
+   ],
+   "glb": "/FORME/assets/garments/wallet.glb",
+   "thumb": "/FORME/assets/thumbs/wallet.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "crossbody-black",
+   "name": "Crossbody messenger",
+   "label": "Black nylon crossbody bag",
+   "slot": "accessory",
+   "zone": "body",
+   "type": "crossbody bag",
+   "fabric": "nylon",
+   "fabrics": [
+    "nylon",
+    "canvas",
+    "leather"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1e1f21"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#4b4e3c"
+    },
+    {
+     "id": "grey",
+     "name": "Grey",
+     "hex": "#6a6c6f"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 9,
+   "tags": [
+    "bag",
+    "crossbody",
+    "messenger",
+    "nylon"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    400,
+    4000
+   ],
+   "glb": "/FORME/assets/garments/crossbody-black.glb",
+   "thumb": "/FORME/assets/thumbs/crossbody-black.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "regular"
+   ],
+   "controls": []
+  },
+  {
+   "id": "shirt-denim-rolled",
+   "name": "Denim shirt, sleeves rolled",
+   "label": "Washed black denim shirt",
+   "slot": "top",
+   "type": "button-up shirt",
+   "fabric": "denim",
+   "fabrics": [
+    "denim",
+    "cotton",
+    "linen",
+    "twill"
+   ],
+   "colors": [
+    {
+     "id": "washed-black",
+     "name": "Washed black",
+     "hex": "#3a3b3d"
+    },
+    {
+     "id": "light-blue",
+     "name": "Light blue",
+     "hex": "#b9cbdd"
+    },
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f1f0ec"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#252d3e"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#54563f"
+    }
+   ],
+   "defaultColor": "washed-black",
+   "layer": 4,
+   "tags": [
+    "shirt",
+    "button-up",
+    "denim",
+    "rolled sleeves",
+    "patch pocket",
+    "relaxed"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    700,
+    3500
+   ],
+   "glb": "/FORME/assets/garments/shirt-denim-rolled.glb",
+   "thumb": "/FORME/assets/thumbs/shirt-denim-rolled.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "tuck",
+    "hang"
+   ],
+   "gsm": 230
+  },
+  {
+   "id": "football-jersey",
+   "name": "Football jersey 33",
+   "label": "Green football jersey with a cream 33",
+   "slot": "top",
+   "type": "football jersey",
+   "fabric": "mesh",
+   "fabrics": [
+    "mesh",
+    "jersey"
+   ],
+   "colors": [
+    {
+     "id": "forest",
+     "name": "Forest green",
+     "hex": "#1f4a36"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#232c46"
+    },
+    {
+     "id": "oxblood",
+     "name": "Oxblood",
+     "hex": "#5a2027"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1c1c1d"
+    }
+   ],
+   "defaultColor": "forest",
+   "layer": 4,
+   "tags": [
+    "jersey",
+    "football",
+    "streetwear",
+    "boxy",
+    "number"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    500,
+    3500
+   ],
+   "glb": "/FORME/assets/garments/football-jersey.glb",
+   "thumb": "/FORME/assets/thumbs/football-jersey.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "tuck",
+    "hang"
+   ],
+   "gsm": 200
+  },
+  {
+   "id": "shirt-navy-short",
+   "name": "Short-sleeve shirt",
+   "label": "Navy short-sleeve shirt",
+   "slot": "top",
+   "type": "short-sleeve shirt",
+   "fabric": "cotton",
+   "fabrics": [
+    "cotton",
+    "linen"
+   ],
+   "colors": [
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#252d3e"
+    },
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f1f0ec"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#54563f"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1f1f21"
+    }
+   ],
+   "defaultColor": "navy",
+   "layer": 4,
+   "tags": [
+    "shirt",
+    "short sleeve",
+    "boxy",
+    "summer"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    400,
+    2500
+   ],
+   "glb": "/FORME/assets/garments/shirt-navy-short.glb",
+   "thumb": null,
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "tuck",
+    "hang"
+   ],
+   "gsm": 140
+  },
+  {
+   "id": "trousers-taupe",
+   "name": "Wide pleated trousers",
+   "label": "Taupe wide trousers",
+   "slot": "bottom",
+   "type": "wide trousers",
+   "fabric": "twill",
+   "fabrics": [
+    "twill",
+    "wool",
+    "linen"
+   ],
+   "colors": [
+    {
+     "id": "taupe",
+     "name": "Taupe",
+     "hex": "#8f8272"
+    },
+    {
+     "id": "charcoal",
+     "name": "Charcoal",
+     "hex": "#46474a"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1f1f21"
+    },
+    {
+     "id": "sand",
+     "name": "Sand",
+     "hex": "#c3b59c"
+    }
+   ],
+   "defaultColor": "taupe",
+   "layer": 3,
+   "tags": [
+    "trousers",
+    "wide-leg",
+    "pleated",
+    "smart"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 3,
+   "estimatePHP": [
+    700,
+    4000
+   ],
+   "glb": "/FORME/assets/garments/trousers-taupe.glb",
+   "thumb": "/FORME/assets/thumbs/trousers-taupe.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "break",
+    "hang"
+   ],
+   "gsm": 270
+  },
+  {
+   "id": "longsleeve",
+   "name": "Long-sleeve tee",
+   "label": "White long-sleeve T-shirt",
+   "slot": "top",
+   "type": "long-sleeve T-shirt",
+   "fabric": "jersey",
+   "fabrics": [
+    "jersey",
+    "cotton"
+   ],
+   "colors": [
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f1f0ec"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1b1b1c"
+    },
+    {
+     "id": "grey",
+     "name": "Grey marl",
+     "hex": "#8f9091"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#232c3f"
+    }
+   ],
+   "defaultColor": "white",
+   "layer": 4,
+   "tags": [
+    "long sleeve",
+    "crewneck",
+    "basic",
+    "layering"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    350,
+    1800
+   ],
+   "glb": "/FORME/assets/garments/longsleeve.glb",
+   "thumb": "/FORME/assets/thumbs/longsleeve.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "tuck",
+    "hang"
+   ],
+   "gsm": 200
+  },
+  {
+   "id": "shirt-blue",
+   "name": "Poplin shirt",
+   "label": "Light blue shirt",
+   "slot": "top",
+   "type": "button-up shirt",
+   "fabric": "cotton",
+   "fabrics": [
+    "cotton",
+    "linen",
+    "denim"
+   ],
+   "colors": [
+    {
+     "id": "light-blue",
+     "name": "Light blue",
+     "hex": "#b9cbdd"
+    },
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f1f0ec"
+    },
+    {
+     "id": "sand",
+     "name": "Sand",
+     "hex": "#d6c8ae"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1f1f21"
+    }
+   ],
+   "defaultColor": "light-blue",
+   "layer": 4,
+   "tags": [
+    "shirt",
+    "button-up",
+    "poplin",
+    "relaxed",
+    "patch pocket"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    500,
+    3000
+   ],
+   "glb": "/FORME/assets/garments/shirt-blue.glb",
+   "thumb": null,
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "tuck",
+    "hang"
+   ],
+   "gsm": 130
+  },
+  {
+   "id": "denim-shorts",
+   "name": "Long denim shorts",
+   "label": "Black long denim shorts",
+   "slot": "bottom",
+   "type": "denim shorts",
+   "fabric": "denim",
+   "fabrics": [
+    "denim",
+    "twill",
+    "canvas"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Washed black",
+     "hex": "#2a2a2c"
+    },
+    {
+     "id": "light-wash",
+     "name": "Light wash",
+     "hex": "#9db1bd"
+    },
+    {
+     "id": "mid-wash",
+     "name": "Mid wash",
+     "hex": "#5f7d9d"
+    },
+    {
+     "id": "ecru",
+     "name": "Ecru",
+     "hex": "#e4ddcd"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 3,
+   "tags": [
+    "shorts",
+    "denim",
+    "baggy",
+    "summer"
+   ],
+   "warmth": 0,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    500,
+    2500
+   ],
+   "glb": "/FORME/assets/garments/denim-shorts.glb",
+   "thumb": null,
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "hang"
+   ],
+   "gsm": 420
+  },
+  {
+   "id": "polo-tipped",
+   "name": "Tipped polo",
+   "label": "Cream polo with black tipping",
+   "slot": "top",
+   "type": "polo shirt",
+   "fabric": "knit",
+   "fabrics": [
+    "knit",
+    "jersey"
+   ],
+   "colors": [
+    {
+     "id": "cream",
+     "name": "Cream",
+     "hex": "#ece3d0"
+    },
+    {
+     "id": "white",
+     "name": "White",
+     "hex": "#f1f0ec"
+    },
+    {
+     "id": "sage",
+     "name": "Sage",
+     "hex": "#8b957d"
+    },
+    {
+     "id": "brown",
+     "name": "Brown",
+     "hex": "#5a4436"
+    }
+   ],
+   "defaultColor": "cream",
+   "layer": 4,
+   "tags": [
+    "polo",
+    "knit",
+    "short sleeve",
+    "tipped"
+   ],
+   "warmth": 1,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    500,
+    3000
+   ],
+   "glb": "/FORME/assets/garments/polo-tipped.glb",
+   "thumb": null,
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "tuck",
+    "hang"
+   ],
+   "gsm": 260
+  },
+  {
+   "id": "henley-knit",
+   "name": "Knit henley",
+   "label": "Cream knit henley",
+   "slot": "top",
+   "type": "henley",
+   "fabric": "knit",
+   "fabrics": [
+    "knit",
+    "jersey"
+   ],
+   "colors": [
+    {
+     "id": "cream",
+     "name": "Cream",
+     "hex": "#e6dcc8"
+    },
+    {
+     "id": "charcoal",
+     "name": "Charcoal",
+     "hex": "#46474a"
+    },
+    {
+     "id": "brown",
+     "name": "Brown",
+     "hex": "#5a4436"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#28324a"
+    }
+   ],
+   "defaultColor": "cream",
+   "layer": 4,
+   "tags": [
+    "henley",
+    "knit",
+    "long sleeve",
+    "buttons"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    600,
+    3500
+   ],
+   "glb": "/FORME/assets/garments/henley-knit.glb",
+   "thumb": null,
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "tuck",
+    "hang"
+   ],
+   "gsm": 320
+  },
+  {
+   "id": "cargo-olive",
+   "name": "Cargo pants",
+   "label": "Olive cargo pants",
+   "slot": "bottom",
+   "type": "cargo pants",
+   "fabric": "twill",
+   "fabrics": [
+    "twill",
+    "canvas",
+    "nylon"
+   ],
+   "colors": [
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#565a45"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1f1f21"
+    },
+    {
+     "id": "khaki",
+     "name": "Khaki",
+     "hex": "#b5a582"
+    },
+    {
+     "id": "charcoal",
+     "name": "Charcoal",
+     "hex": "#46474a"
+    }
+   ],
+   "defaultColor": "olive",
+   "layer": 3,
+   "tags": [
+    "cargo",
+    "wide-leg",
+    "utility",
+    "streetwear"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    700,
+    4000
+   ],
+   "glb": "/FORME/assets/garments/cargo-olive.glb",
+   "thumb": null,
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "break",
+    "hang"
+   ],
+   "gsm": 300
+  }
+ ]
+}
