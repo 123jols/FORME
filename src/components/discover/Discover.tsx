@@ -39,7 +39,7 @@ function Pages() {
     <>
       {lead && (
         <button type="button" onClick={() => setOpen({ look: lead })} className="grid w-full items-end gap-6 px-gutter pt-6 text-left md:grid-cols-[3fr_2fr] md:pt-0">
-          <LookPicture look={lead} sizes="60vw" className="h-[62dvh] w-full" />
+          <LookPicture look={lead} sizes="60vw" className="h-[62dvh] w-full md:aspect-[3/4] md:w-auto md:justify-self-start" />
           <span className="grid gap-3 md:pb-10"><span className="text-small text-muted">From FORME</span><span className="font-display text-display">{lead.name}</span><span className="max-w-sm text-ink-soft">{lead.note}</span></span>
         </button>
       )}

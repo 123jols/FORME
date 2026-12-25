@@ -35,7 +35,7 @@ export default function StageCanvas({ options, onSelect, onReady, onError, class
   const fail = useCallback((m: string) => cb.current.onError?.(m), []);
 
   useEffect(() => {
-    if (!supported) return;
+    if (!supported) { useStageView.setState({ still: true }); return; }
     let live = true;
     loadBody().then((d) => { if (live) setData(d); }, (e: unknown) => { if (live) fail(message(e)); });
     return () => { live = false; };

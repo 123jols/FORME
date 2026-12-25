@@ -7,12 +7,12 @@ import type { StageControls, StageInsets, StageMeasure, StageOptions, StageRect 
 export type StageOverrides = Partial<Omit<StageOptions, "reducedMotion">>;
 declare global { interface Window { __forme?: { stage: StageControls; measure(): StageMeasure } } }
 interface StageView {
-  controls: StageControls | null; error: string | null; overrides: StageOverrides | null;
+  controls: StageControls | null; error: string | null; /** No WebGL: a still picture stands in, and nothing more will load. */ still: boolean; overrides: StageOverrides | null;
   /** Viewport CSS px that belong to the 3D clothes of the wardrobe. null when closed or shown as DOM. */ clothes: StageRect | null;
   setControls(c: StageControls | null): void; setError(e: string | null): void;
 }
 export const useStageView = create<StageView>((set) => ({
-  controls: null, error: null, overrides: null, clothes: null,
+  controls: null, error: null, still: false, overrides: null, clothes: null,
   setControls(controls) {
     // The e2e suite reads real mesh sizes through this. It is not in the production bundle.
     if (process.env.NODE_ENV !== "production" && controls) window.__forme = { stage: controls, measure: () => controls.measure() };

@@ -121,7 +121,7 @@ function Sequence() {
           reduced={reduced} selected={selected} onSelect={setSelected} onMove={move} />
       )}
       {!layout && (
-        <div className="fixed bottom-24 left-gutter z-panel grid justify-items-start gap-1">
+        <div className="fixed bottom-24 left-gutter z-panel grid justify-items-start gap-1 border border-line bg-raised px-4 pb-1 pt-3">
           <p role={message ? "alert" : "status"} className="text-small text-ink-soft">{message ?? (progress ? `Photographing the pieces, ${progress[0]} of ${progress[1]}` : "Preparing the mannequin")}</p>
           <span className="flex gap-5">
             {failed && <button type="button" className="btn" onClick={() => { setFailed(false); setAttempt((a) => a + 1); }}>Try again</button>}
