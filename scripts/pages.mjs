@@ -65,9 +65,3 @@ for (const f of files(site)) {
   renameSync(f, to);
 }
 
-// A warning in @huggingface/transformers links to a public gist. GitHub takes the gist's id for a Mistral key and refuses the push, so the link goes.
-const id = /https:\/\/gist\.github\.com\/hollance\/[0-9a-f]{32}/g;
-for (const f of files(join(site, "_next")).filter((x) => x.endsWith(".js"))) {
-  const old = readFileSync(f, "utf8"), now = old.replace(id, "the documentation of the library");
-  if (now !== old) writeFileSync(f, now);
-}
