@@ -1,0 +1,257 @@
+/* FORME tokens. Owner: creative. Rules in docs/DESIGN.md.
+   Set data-appearance and --outfit-tint on <html>. */
+
+/* Registered so a change of outfit can cross-fade the ground. */
+@property --outfit-tint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5c5c5;
+}
+
+:root {
+  /* Type families (attached by src/app/fonts) */
+  --family-sans: var(--font-instrument), "Helvetica Neue", Arial, sans-serif;
+  --family-display: var(--font-bodoni), "Bodoni MT", Didot, serif;
+  --family-mono: var(--font-plex-mono), ui-monospace, Consolas, monospace;
+
+  /* Spacing beyond Tailwind's 4px steps */
+  --gutter: clamp(16px, 2.2vw, 40px);
+  --rail: 104px;
+  --panel: 320px;
+  --bar: 64px;
+  --hit: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --hairline: 1px;
+
+  /* Motion. Mirrored in src/motion/tokens.ts. */
+  --dur-micro: 140ms;
+  --dur-control: 220ms;
+  --dur-panel: 320ms;
+  --dur-scene: 560ms;
+  --dur-editorial: 800ms;
+  --ease-out: cubic-bezier(0.22,0.8,0.24,1);
+  --ease-in: cubic-bezier(0.5,0,0.8,0.3);
+  --ease-in-out: cubic-bezier(0.62,0,0.2,1);
+
+  /* Stacking */
+  --z-stage: 0;
+  --z-chrome: 10;
+  --z-panel: 20;
+  --z-sheet: 30;
+  --z-dialog: 40;
+  --z-notice: 50;
+}
+
+@media (min-resolution: 2dppx) {
+  :root { --hairline: 0.5px; }
+}
+
+:root,
+[data-appearance="porcelain"] {
+  color-scheme: light;
+  --ground-base: #f8f8f7;
+  --surface-base: #f2f1ed;
+  --raised: #ffffff;
+  --sunk: #efefef;
+  --ink: #151515;
+  --ink-soft: #303030;
+  --muted: #5b5b59;
+  --line: #d6d6d4;
+  --line-strong: #777775;
+  --action: #151515;
+  --on-action: #ffffff;
+  --accent: #49372e;
+  --danger: #96301f;
+  --focus: #151515;
+  --veil: rgb(21 21 21 / 0.32);
+  --tint-amount: 2.5%;
+}
+
+[data-appearance="carbon"] {
+  color-scheme: dark;
+  --ground-base: #090909;
+  --surface-base: #141414;
+  --raised: #1c1c1c;
+  --sunk: #050505;
+  --ink: #f2f0ea;
+  --ink-soft: #c9c6be;
+  --muted: #a09d96;
+  --line: #303030;
+  --line-strong: #7c7a74;
+  --action: #f2f0ea;
+  --on-action: #090909;
+  --accent: #d0a58f;
+  --danger: #ee9180;
+  --focus: #f2f0ea;
+  --veil: rgb(0 0 0 / 0.6);
+  --tint-amount: 3%;
+}
+
+/* Warm architectural gallery: the one appearance with colour in the walls. */
+[data-appearance="gallery"] {
+  color-scheme: light;
+  --ground-base: #e4dace;
+  --surface-base: #ebe3d8;
+  --raised: #f3ede4;
+  --sunk: #d9cdbe;
+  --ink: #1f1812;
+  --ink-soft: #43382e;
+  --muted: #54483c;
+  --line: #c8bbaa;
+  --line-strong: #6f6050;
+  --action: #2a2019;
+  --on-action: #f5efe6;
+  --accent: #643d2b;
+  --danger: #86281a;
+  --focus: #1f1812;
+  --veil: rgb(42 32 25 / 0.34);
+  --tint-amount: 6%;
+}
+
+:root,
+[data-appearance] {
+  --ground: color-mix(in srgb, var(--ground-base), var(--outfit-tint) var(--tint-amount));
+  --surface: color-mix(in srgb, var(--surface-base), var(--outfit-tint) var(--tint-amount));
+}
+
+@theme inline {
+  --color-paper: var(--ground);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-focus: var(--focus);
+  --color-veil: var(--veil);
+
+  --font-sans: var(--family-sans);
+  --font-display: var(--family-display);
+  /* The sturdy cut: with automatic optical size the thin strokes of N, M and y drop out at 36px. */
+  --font-display--font-variation-settings: "opsz" 12;
+  --font-mono: var(--family-mono);
+
+  --spacing-gutter: var(--gutter);
+  --spacing-rail: var(--rail);
+  --spacing-panel: var(--panel);
+  --spacing-bar: var(--bar);
+  --spacing-hit: var(--hit);
+}
+
+@theme {
+  /* Seven sizes. Nothing smaller than 11px. */
+  --text-*: initial;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.01em;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-body--letter-spacing: -0.005em;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.5rem;
+  --text-lead--letter-spacing: -0.012em;
+  --text-title: clamp(1.625rem, 1.35rem + 1vw, 2.25rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.018em;
+  --text-display: clamp(2.5rem, 1.8rem + 3vw, 4.75rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.028em;
+  --text-dial: clamp(3rem, 2.4rem + 2.4vw, 4.5rem);
+  --text-dial--line-height: 1;
+  --text-dial--letter-spacing: -0.045em;
+
+  --radius-*: initial;
+  --radius-hair: 1px;
+  --radius-control: 2px;
+  --radius-panel: 3px;
+  --radius-sheet: 10px;
+
+  --shadow-*: initial;
+
+  --ease-out: cubic-bezier(0.22,0.8,0.24,1);
+  --ease-in: cubic-bezier(0.5,0,0.8,0.3);
+  --ease-in-out: cubic-bezier(0.62,0,0.2,1);
+}
+
+@utility measure {
+  font-family: var(--family-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+}
+/* Garment names on posters and thumbnails only. Never buttons or navigation. */
+@utility garment-label {
+  font-size: 0.6875rem;
+  line-height: 0.9375rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+@utility rule-t { border-top: var(--hairline) solid var(--line); }
+@utility rule-b { border-bottom: var(--hairline) solid var(--line); }
+@utility rule-l { border-left: var(--hairline) solid var(--line); }
+@utility rule-r { border-right: var(--hairline) solid var(--line); }
+@utility z-stage { z-index: var(--z-stage); }
+@utility z-chrome { z-index: var(--z-chrome); }
+@utility z-panel { z-index: var(--z-panel); }
+@utility z-sheet { z-index: var(--z-sheet); }
+@utility z-dialog { z-index: var(--z-dialog); }
+@utility z-notice { z-index: var(--z-notice); }
+@utility dur-micro { transition-duration: var(--dur-micro); }
+@utility dur-control { transition-duration: var(--dur-control); }
+@utility dur-panel { transition-duration: var(--dur-panel); }
+@utility dur-scene { transition-duration: var(--dur-scene); }
+
+@layer components {
+  /* Text action: the default. A word, with a rule under it when current or hovered. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--hit);
+    font-size: var(--text-small);
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ink);
+    text-underline-offset: 6px;
+    text-decoration: underline 1px transparent;
+    transition: text-decoration-color var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+  }
+  .btn:hover,
+  .btn:is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) { text-decoration-color: currentColor; }
+  .btn:active { opacity: 0.6; }
+  .btn:disabled { color: var(--muted); text-decoration-color: transparent; opacity: 0.6; }
+
+  /* One per screen at most. */
+  .btn-solid {
+    min-width: 128px;
+    padding-inline: 20px;
+    border-radius: var(--radius-control);
+    background: var(--action);
+    color: var(--on-action);
+  }
+  .btn-solid:hover { text-decoration-color: transparent; background: color-mix(in srgb, var(--action), var(--ground) 14%); }
+  .btn-solid:disabled { color: var(--on-action); }
+
+  .field {
+    width: 100%;
+    min-height: var(--hit);
+    padding: 0;
+    border-bottom: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    font-size: max(16px, var(--text-body));
+  }
+  .field::placeholder { color: var(--muted); opacity: 1; }
+  .field:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 1px 0 var(--focus); }
+  .field[aria-invalid="true"] { border-color: var(--danger); }
+}

@@ -1,0 +1,42 @@
+.wheel { display: grid; gap: 10px; min-width: 0; }
+.wheel[data-disabled] { opacity: 0.45; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.label { font-size: var(--text-small, 13px); color: var(--ink-soft, #46443f); }
+.readout {
+  display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 0.3ch; min-height: 44px; padding: 0; border: 0;
+  background: none; color: var(--ink, #151515); cursor: text;
+  font-family: var(--family-mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.045em; line-height: 1;
+}
+.wheel[data-size="large"] .number, .wheel[data-size="large"] .entry { font-size: 40px; }
+.wheel[data-size="compact"] .number, .wheel[data-size="compact"] .entry { font-size: 20px; }
+.wheel[data-size="compact"] { gap: 2px; }
+.unit { font-size: 13px; letter-spacing: 0; color: var(--muted, #625f58); }
+.entry {
+  width: 6ch; padding: 0; border: 0; border-bottom: 1px solid var(--accent, #704a38); border-radius: 0; background: none;
+  color: inherit; font-family: inherit; letter-spacing: inherit; line-height: 1.1; text-align: right; outline: none;
+}
+.entry[aria-invalid="true"] { border-color: var(--danger, #96301f); }
+.error { margin: 0; font-size: 13px; color: var(--danger, #96301f); }
+
+/* The slot the drum sits in: dark lip above, lit lip below. */
+.housing {
+  position: relative; border-radius: 3px; padding: 2px; background: #2b2b29;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--raised, #fcfbf8), transparent 20%), inset 0 1px 2px rgb(0 0 0 / 0.7);
+}
+.drum {
+  position: relative; overflow: hidden; border-radius: 2px; cursor: grab; user-select: none; -webkit-user-select: none;
+  font-family: var(--family-mono); touch-action: pan-y; outline-offset: 5px;
+}
+.drum:active { cursor: grabbing; }
+.drum:focus-visible { outline: 2px solid var(--focus, #151515); }
+.wheel[data-orientation="horizontal"] .drum { height: 60px; }
+.wheel[data-orientation="horizontal"][data-size="compact"] .drum { height: 44px; }
+.wheel[data-orientation="vertical"] .drum { height: 240px; width: 76px; touch-action: pan-x; }
+.wheel[data-orientation="vertical"] .housing { width: 80px; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Inner shadow of the slot falling on the drum. */
+.drum::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 3px 5px -2px rgb(0 0 0 / 0.5), inset 0 -2px 3px -2px rgb(0 0 0 / 0.35); }
+/* Fixed index: a fine painted hairline, fastened outside the drum. */
+.index { position: absolute; pointer-events: none; background: #8a3f22; }
+.wheel[data-orientation="horizontal"] .index { left: calc(50% - 0.75px); top: -3px; height: 62%; width: 1.5px; }
+.wheel[data-orientation="vertical"] .index { top: calc(50% - 0.75px); left: -3px; width: 62%; height: 1.5px; }

@@ -1,0 +1,23 @@
+{
+  "studio": {"path": "/", "stage": true},
+  "wardrobe": {"path": "/?wardrobe=top", "stage": true},
+  "my-wardrobe": {"path": "/wardrobe", "stage": true},
+  "rotation": {"path": "/?looks=all", "stage": true},
+  "body": {"path": "/body", "stage": true},
+  "breakdown": {"path": "/breakdown", "stage": true},
+  "compare": {"path": "/compare", "stage": true},
+  "closet": {"path": "/closet"},
+  "discover": {"path": "/discover"},
+  "lookbook": {"path": "/lookbook"},
+  "import": {"path": "/import"},
+  "stylist": {"path": "/stylist"},
+  "profile": {"path": "/profile"},
+  "photoshoot": {"path": "/photoshoot"},
+  "style-dna": {"path": "/style-dna"},
+  "calendar": {"path": "/calendar"},
+  "pack": {"path": "/pack"},
+  "wishlist": {"path": "/wishlist"},
+  "weather": {"path": "/weather"},
+  "settings": {"path": "/settings"},
+  "offline": {"path": "/offline"}
+}

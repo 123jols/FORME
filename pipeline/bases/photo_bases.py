@@ -1,0 +1,86 @@
+"""A frozen copy of the garments_*.py modules lies beside this file, because src/ is being worked on.
+Plain base shapes that carry the user's own photo (docs/TRY_ON_PLAN.md A2): no pocket, button, thread or wash of their own, because the photo shows those.
+bash ../bases/build.sh photo_bases.py drape <id> [variant...] ; python photo_bases.py build <id>   -> public/assets/bases/<id>.{glb,hides.bin,photo.json}, listed in src/three/photo/bases.ts
+Uses the garments pipeline as it is and writes nothing of its files. Every variant is a morph on one mesh, `len_*` and `arm_*` too, so the shape follows the proportions of the photo.
+"""
+import os, sys, time
+import numpy as np
+import garments_core as C, garments_tops as T, garments_jackets as G, garments_trousers as TR, garments_finish as F, garments_atlas as A, garments_collar as L, garments_build_shirts as BS, garments_build_tee as BT, garments_build_trousers as BR
+from garments_pattern import Sewn
+FITS = T.FITS; add = lambda **k: (lambda p: [p.__setitem__(a, p[a] + b) for a, b in k.items()])
+# ---- what each base is cut from ----
+G.KIND['base-shirt-long'] = dict(cut=dict(G.SHIRT, slen=.470, sop=.300, cuffh=.054, cuffk=.95, vopen=.020, vlen=.070), fab=G.SHIRTING, h=.0126, facing=40, face=.034, over='top', gap=.0075, collar=dict(stand=.028, low=.55, rise=.05, fall=.050, point=.026, pointw=.060, slant=-.004, roll=.0028, thick=.0024))
+_short = {k: v for k, v in dict(G.SHIRT, hw=.300, hemw=.296, sh=.270, len=.700, slen=.205, sop=.430, sw=.510, cuffh=.030, cuffk=.995, cuffat=-.225, hold=.12, vopen=.020, vlen=.070).items() if k not in ('tail', 'taildrop')}      # boxy, straight hem, plain turned-up sleeve ends
+G.KIND['base-shirt-short'] = dict(G.KIND['base-shirt-long'], cut=_short)
+JACKET = [C.Fabric(.45, 1000, 600, 150, 1.6e-5, .0045, .35), C.Fabric(.70, 1700, 1300, 450, 1.1e-4, .0055, .35)]
+G.KIND['base-jacket'] = dict(cut=dict(hw=.312, hemw=.312, sh=.272, len=.690, top=1.492, slope=.052, neck=(.088, .080, .018), arm=.260, sw=.530, sop=.335, slen=.462, cap=.098, off=.060, cuffh=.040, cuffk=.97), fab=JACKET, h=.0135, collar=dict(stand=.022, low=.35, fall=.058, point=.018, slant=-.004))
+def crew(B, fit='regular', **k): i = FITS.index(fit) - 1; return T.tee_params(B, fit, len=.690 + .012*i, hw=.272 + .020*i, hemw=.256 + .020*i, sh=.232 + .015*i, sw=.420 + .020*i, slen=.560 + .004*i, sop=.225 + .014*i, cap=.112, **k)
+T.KIND['base-tee'] = (T.tee_spec, lambda B, fit='regular': T.tee_params(B, fit), [T.JERSEY, T.RIB], .0096)
+FLEECE = C.Fabric(.34, 560, 380, 45, 5.0e-6, .0042, .45)
+T.KIND['base-crew-long'] = (T.tee_spec, crew, [FLEECE, T.RIB], .0105)
+_params = TR.params
+CUT = {'straight': dict(waist=.209, hip=.240, crotch=.786, fork=(.050, .090), knee=.108, hem=.096, hemy=.014, band=.038, bandk=.985, stack=.25), 'shorts': dict(waist=.209, hip=.246, crotch=.782, fork=(.052, .092), knee=.140, hem=.140, hemy=.455, band=.038, bandk=.985, stack=0.)}
+def trouser_params(B, kind='wide', fit='regular', **k):
+    if kind not in CUT: return _params(B, kind, fit, **k)
+    p = _params(B, 'wide', fit); w = _params(B, 'wide', 'regular'); c = dict(CUT[kind]); [c.__setitem__(a, c[a] + p[a] - w[a]) for a in ('waist', 'hip', 'knee', 'hem', 'crotch', 'hemy')]; p.update(c); p.update(k); return p
+TR.params = trouser_params; TWILL = C.Fabric(.32, 760, 340, 110, 3.0e-5, .0038, .3); TR.KIND.update({'base-trousers': ('straight', TWILL)})
+# ---- other proportions: pattern changes that become morphs ----
+VAR = {'base-shirt-long': dict(len_short=add(len=-.13), len_long=add(len=.14), arm_short=add(slen=-.10)), 'base-shirt-short': dict(len_short=add(len=-.13), len_long=add(len=.12), arm_short=add(slen=-.05), arm_long=add(slen=.10)), 'base-jacket': dict(len_short=add(len=-.15), len_long=add(len=.30), arm_short=add(slen=-.10)),
+ 'base-tee': dict(len_short=add(len=-.13), len_long=add(len=.15), arm_short=add(slen=-.07), arm_long=add(slen=.13)), 'base-crew-long': dict(len_short=add(len=-.13), len_long=add(len=.14), arm_short=add(slen=-.12))}
+NAMES = lambda gid: ['regular', *(f for f in FITS if f != 'regular'), *VAR.get(gid, {}), 'hang']
+def sewn(B, gid):
+    if gid in G.KIND: return Sewn(G.spec, G.params(B, gid), h=G.KIND[gid]['h'])
+    if gid in T.KIND: s, p, _, h = T.KIND[gid]; return Sewn(s, p(B), h=h)
+    return Sewn(TR.spec, TR.params(B, TR.KIND[gid][0]), h=TR.H_)
+def drape(job):
+    gid, v = job; B = C.Body(); sew = sewn(B, gid); path = lambda n: os.path.join(C.CACHE, f'{gid}.{n}.npz'); st = np.load(path('regular'))['X'] if v != 'regular' else None; fit = v if v in FITS else 'regular'; log = lambda m: print(gid, v, m, flush=True); ch = VAR.get(gid, {}).get(v)
+    if gid in G.KIND:
+        p = G.params(B, gid, fit); arm = p['slen']; ch and ch(p); p['cuffat'] = p.get('cuffat', .022) + (p['slen'] - arm)*.92; c, uv = G.drape(B, gid, sew, p, 'fitted' if ch else v, log=log, start=st)
+    elif gid in T.KIND:
+        _, par, fabs, _ = T.KIND[gid]; p = par(B, fit); ch and ch(p); c, uv = T.drape_top(B, sew, p, fabs, start=st, amt=.3 if v == 'hang' else 1., over=None if v == 'hang' else T.under(B, 'top'), log=log)
+        if v == 'hang': import garments_hang as H; H.hang_top(c)
+    else:
+        kind, fab = TR.KIND[gid]; p = TR.params(B, kind, fit); c, uv = TR.drape(B, sew, p, [fab, TR.BAND], log=log, start=st, amt=0. if v == 'hang' else 1.)
+        if v == 'hang': import garments_hang as H; H.hang_bottom(c, sew.panel_w('WFL', 'WFR', 'WBL', 'WBR'))
+    np.savez_compressed(path(v), X=c.X, uv=uv); import garments_view as W; W.shot(os.path.join(C.CACHE, f'{gid}.{v}.png'), ([] if v == 'hang' else [(B.v, B.f, np.array([.72, .70, .67]))]) + [(c.X, sew.T, np.array([.50, .54, .60]))], y=(-.05, 1.1) if gid in TR.KIND else (.60, 1.62), h=700, xw=.62 if gid in TR.KIND else .9)
+# ---- finishing: hems, collar and placket only ----
+def shirt(gid, sew, uv, V, p, B, jacket=False):
+    g = F.Garment(sew, uv, V); g.cloth(['main']*2); top, hem = p['top'] - p['neck'][1], p['top'] - p['len']
+    for q in ('frontL', 'frontR', 'back'): g.hem(q, 'hem', 'main', depth=.012, thick=.0032 if jacket else .0022)
+    for q in ('cuffL', 'cuffR'): g.hem(q, 'bot', 'main', depth=p['cuffh'] - .004, thick=.0040)
+    g.hem('frontR', 'zip', 'main', depth=.026, thick=.0020); BS.placket(g, top, hem); L.add(g, L.neckline(sew, ('frontL', 'neck'), ('back', 'neck'), ('frontR', 'neck')), sew.panel_w('frontL', 'frontR', 'back', 'sleeveL', 'sleeveR'), G.KIND[gid]['collar'], stitch=(.0045,), body=G.arm_sdf(B, 0, G.N)); return g
+def shirt_layout(sew, uv, p, g):
+    I = dict(front=dict(frontL=A.same, frontR=A.same), back=dict(back=A.same)); M = {n: A.body_marks(sew, uv, I[n]) for n in I}
+    for n, q in (('sleeveL', 'sleeveR'), ('sleeveR', 'sleeveL')): c = 'cuff' + q[-1]; l = np.ptp(uv[sew.idx[c]['bot']][:, 0]); e = uv[sew.idx[q]['cuff']]; f = A.strip(e[:, 0].min(), e[:, 0].max(), l, e[0, 1] - p['cuffh']); I[n] = {q: A.same, c: f}; M[n] = A.sleeve_marks(sew, uv, q, (c, f))
+    I['collar'] = {}; I['collar']['collar'], M['collar'] = L.island(g); return A.Layout(sew, uv, I, [['front', 'back'], ['sleeveL', 'sleeveR'], ['collar']], M)
+def crewneck(sew, uv, V):
+    g = F.Garment(sew, uv, V); g.cloth(['main', 'rib']); [g.hem(q, e, 'main') for q, e in (('front', 'hem'), ('back', 'hem'), ('sleeveL', 'cuff'), ('sleeveR', 'cuff'))]; [g.hem(q, 'top', 'rib', depth=.012) for q in ('ribF', 'ribB')]; return g
+def trousers(sew, uv, V, p):
+    g = F.Garment(sew, uv, V); g.cloth(['main', 'main'])
+    for q in ('FL', 'FR', 'BL', 'BR'): g.hem(q, 'hem', 'main', depth=.016, thick=.003); g.hem('W' + q, 'top', 'main', depth=p['band'] - .004, thick=.0045)
+    return g
+def build(gid):
+    B = C.Body(); sew = sewn(B, gid); V = {}; names = [v for v in NAMES(gid) if os.path.exists(os.path.join(C.CACHE, f'{gid}.{v}.npz'))]
+    for k in names: d = np.load(os.path.join(C.CACHE, f'{gid}.{k}.npz')); uv = d['uv'] if k == 'regular' else uv; V[k] = F.tidy(d['X'], sew.T, [sew.w_ids('frontL', 'zip'), sew.w_ids('frontR', 'zip')], sigma=2.5, reach=6) if gid in G.KIND else d['X']
+    if gid in G.KIND: p = G.params(B, gid); g = shirt(gid, sew, uv, V, p, B, gid == 'base-jacket'); lay = shirt_layout(sew, uv, p, g)
+    elif gid in T.KIND: g = crewneck(sew, uv, V); lay = BT.layout(sew, uv)
+    else: p = TR.params(B, TR.KIND[gid][0]); g = trousers(sew, uv, V, p); lay = BR.layout(sew, uv, p)
+    g.parts = [q for q in g.parts if q.slot in ('main', 'rib')]
+    out = os.path.join(F.ASSETS, 'bases'); os.makedirs(out, exist_ok=True); keep = F.ASSETS; tmp = os.path.join(C.OUT, 'bases'); F.ASSETS = tmp     # export() writes to <ASSETS>/garments, which belongs to the catalogue
+    try: F.export(gid, g, B, layout=lay)
+    finally: F.ASSETS = keep
+    import shutil
+    for e in ('.glb', '.hides.bin', '.photo.json'): shutil.copyfile(os.path.join(tmp, 'garments', gid + e), os.path.join(out, gid + e))
+if __name__ == '__main__':
+    what, gid = sys.argv[1:3]
+    if what == 'build': build(gid)
+    else:
+        from multiprocessing import Pool
+        v = sys.argv[3:] or NAMES(gid); B = C.Body()
+        if gid in G.KIND: [G.arm_sdf(B, k, G.N) for k in range(G.N + 1)]; G.under(B); G.under(B, 'top')
+        elif gid in T.KIND: [T.arm_sdf(B, k) for k in range(7)]; T.under(B, 'top')
+        else: TR.shoe_sdf(B)
+        if 'regular' in v: drape((gid, 'regular'))
+        r = [(gid, k) for k in v if k != 'regular']
+        if r:
+            with Pool(3) as q: q.map(drape, r, chunksize=1)

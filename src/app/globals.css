@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+@layer base {
+  html {
+    background: var(--ground);
+    color: var(--ink);
+    transition: --outfit-tint var(--dur-scene) var(--ease-in-out);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--family-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--ink); color: var(--ground); }
+  :focus-visible { outline: 1.5px solid var(--focus); outline-offset: 3px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-micro: 1ms;
+    --dur-control: 1ms;
+    --dur-panel: 1ms;
+    --dur-scene: 1ms;
+    --dur-editorial: 1ms;
+  }
+}
