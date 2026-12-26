@@ -2,15 +2,16 @@
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { bakeMorphs } from "@/ai/fit/bases";
 import { readScene } from "@/three/garments/load";
 
 export async function silhouette(base: string, weights: Record<string, number>, side = 700): Promise<{ alpha: Uint8ClampedArray; width: number; height: number }> {
   const b = readFileSync(`public/assets/bases/${base}.glb`), gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, "");
-  const { parts } = readScene(gltf.scene, base), alpha = new Uint8ClampedArray(side * side), metre = side / 1.2;
+  const { parts } = readScene(gltf.scene, base), alpha = new Uint8ClampedArray(side * side), metre = side / 1.2, /** the lower edge of the picture, metres */ floor = /trousers|shorts/.test(base) ? 0 : 0.5;
   for (const { shape: s } of parts) {
-    const p = s.base.slice();
-    for (const [n, w] of Object.entries(weights)) { const m = s.morphs[n]; if (!m) throw new Error(`${base} has no ${n}`); for (let i = 0; i < p.length; i++) p[i] += m[i] * w; }
-    const X = (v: number) => side / 2 + p[v * 3] * metre, Y = (v: number) => side - 40 - p[v * 3 + 1] * metre;
+    const { places: p, morphs } = bakeMorphs(s.base, s.morphs, weights);
+    for (const [n, w] of Object.entries(weights)) { if (!s.morphs[n]) throw new Error(`${base} has no ${n}`); const m = morphs[n]; if (m) for (let i = 0; i < p.length; i++) p[i] += m[i] * w; }
+    const X = (v: number) => side / 2 + p[v * 3] * metre, Y = (v: number) => side - 40 - (p[v * 3 + 1] - floor) * metre;
     for (let i = 0; i < s.index.length; i += 3) {
       const [a, c, d] = [s.index[i], s.index[i + 1], s.index[i + 2]], x = [X(a), X(c), X(d)], y = [Y(a), Y(c), Y(d)], area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
       if (!area) continue;

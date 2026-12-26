@@ -1,13 +1,16 @@
 import type { ClosetItem, FitId } from "@/contracts";
+import type { LegSizes } from "./legs";
 import type { SleeveHint } from "./pose";
 import type { Marks, Point } from "./template";
 
 /** A plain simulated garment that carries the person's photo. Made by pipeline/bases/photo_bases.py; not in the catalogue and never shown without a photo. */
-interface LegTable { length: number; knee: [number, number, number]; hem: [number, number, number] }
+interface LegTable { length: number; knee: Cuts; hem: Cuts }
+/** slim, as it is, wide, and baggy where the file has it: in widths of the plain hip */
+type Cuts = [number, number, number, number?];
 export interface PhotoBase {
   id: string; /** For the sentence "Shown on our <name> shape with your photo." */ name: string; kind: "top" | "bottom";
   /** The cut in metres, regular fit: half the chest, neck to hem, shoulder to sleeve end. */ half: number; length: number; sleeve?: number;
-  /** Trousers: what legSizes() reads of this shape with leg_slim, as it is and with leg_wide, worn on the mannequin and laid flat. Measured; tests/vision/legs.test.ts keeps it true. */ legs?: { worn: LegTable; flat: LegTable };
+  /** Trousers: what legSizes() reads of this shape with leg_slim, as it is and with leg_wide, worn on the mannequin and laid flat. Measured; tests/vision/legs.test.ts keeps it true. */ legs?: { worn: LegTable; flat: LegTable; /** baggy: its hip, in the same measure */ hip?: number; /** how far its legs lean outwards on the rail: LegSizes.spread */ rail?: number };
   /** How far each morph of the file changes that length, metres. */ len?: { short: number; long: number }; arm?: { short: number; long?: number };
 }
 export const BASES = {
@@ -16,7 +19,7 @@ export const BASES = {
   "base-tee": { id: "base-tee", name: "T-shirt", kind: "top", half: 0.268, length: 0.677, sleeve: 0.24, len: { short: -0.13, long: 0.15 }, arm: { short: -0.07, long: 0.13 } },
   "base-crew-long": { id: "base-crew-long", name: "long-sleeve top", kind: "top", half: 0.272, length: 0.712, sleeve: 0.56, len: { short: -0.13, long: 0.14 }, arm: { short: -0.12 } },
   "base-jacket": { id: "base-jacket", name: "jacket", kind: "top", half: 0.312, length: 0.69, sleeve: 0.502, len: { short: -0.15, long: 0.3 }, arm: { short: -0.1 } },
-  "base-trousers": { id: "base-trousers", name: "straight trousers", kind: "bottom", half: 0.246, length: 1.002, len: { short: -0.16, long: 0 }, legs: { worn: { length: 2.585, knee: [0.299, 0.368, 0.537], hem: [0.254, 0.395, 0.598] }, flat: { length: 2.04, knee: [0.387, 0.52, 0.626], hem: [0.34, 0.47, 0.64] } } },
+  "base-trousers": { id: "base-trousers", name: "straight trousers", kind: "bottom", half: 0.246, length: 1.002, len: { short: -0.16, long: 0 }, legs: { rail: -0.01, hip: 1.136, worn: { length: 2.585, knee: [0.299, 0.368, 0.537, 0.568], hem: [0.254, 0.395, 0.598, 0.607] }, flat: { length: 2.04, knee: [0.387, 0.52, 0.626, 0.63], hem: [0.34, 0.47, 0.64, 0.64] } } },
   "base-shorts": { id: "base-shorts", name: "shorts", kind: "bottom", half: 0.246, length: 0.557, len: { short: -0.12, long: 0 }, legs: { worn: { length: 1.453, knee: [0.414, 0.431, 0.565], hem: [0.377, 0.463, 0.627] }, flat: { length: 1.13, knee: [0.5, 0.57, 0.7], hem: [0.5, 0.57, 0.7] } } },
 } satisfies Record<string, PhotoBase>;
 export const baseUrl = (id: string) => `/assets/bases/${id}.glb`;
@@ -68,17 +71,40 @@ export function shapeTo(base: PhotoBase, m: Marks, aspect: number, long = false)
   }
   return out;
 }
+/** 0: laid flat; 1: filled, as on a body. Cloth goes round then, so hip and waist look narrower against the length. Wide hips hide the first sign but not the second. */
+export function filled(base: PhotoBase, seen: LegSizes): number {
+  if (!base.legs) return 0;
+  const { worn, flat } = base.legs;
+  return clamp(Math.max((seen.length - flat.length) / (worn.length - flat.length), base.id === "base-trousers" ? (0.4 - seen.waist / seen.length) / 0.09 : 0), 0, 1);
+}
 /** The same for trousers. On a body cloth goes round: hip and legs look narrower than laid flat, the legs more so. How long the legs look against the hip says which of the two the photo shows, and so what its widths mean. */
-export function shapeLegs(base: PhotoBase, seen: { length: number; rise: number; knee: number; hem: number } | null, /** the crotch was not seen */ closed = false): Record<string, number> {
+export function shapeLegs(base: PhotoBase, seen: LegSizes | null, /** the crotch was not seen */ closed = false): Record<string, number> {
   const out: Record<string, number> = {};
   if (!seen || !base.legs || !base.len) return out;
-  const { worn, flat } = base.legs, on = clamp((seen.length - flat.length) / (worn.length - flat.length), 0, 1), size = (k: "knee" | "hem", w: number) => { const pick = (t: LegTable) => t[k][1] + (w < 0 ? t[k][1] - t[k][0] : t[k][2] - t[k][1]) * w; return flatTo(pick(flat), pick(worn), on); };
+  const { worn, flat, hip = 1, rail = 0 } = base.legs, on = filled(base, seen);
+  // A pair with wide hips looks short against them, though it is not: then it is measured by its length.
+  const by = clamp(flatTo(flat.length, worn.length, on) / seen.length, 1, 1.25), size = (k: "knee" | "hem", w: number) => { const pick = (c: Cuts) => (w < 0 ? c[1] + (c[1] - c[0]) * w : w > 1 && c[3] ? c[2] + (c[3] - c[2]) * (w - 1) : c[1] + (c[2] - c[1]) * w); return flatTo(pick(flat[k]), pick(worn[k]), on); };
   let best = 0, least = Infinity;
-  for (let w = -1; w <= 1.001; w += 0.02) { const miss = (size("knee", w) - seen.knee) ** 2 + 1.5 * (size("hem", w) - seen.hem) ** 2; if (miss < least) { least = miss; best = w; } }
-  if (Math.abs(best) > 0.05) out[best < 0 ? "leg_slim" : "leg_wide"] = Math.abs(best);
+  for (let w = -1; w <= (worn.knee[3] ? 2.001 : 1.001); w += 0.02) { const miss = (size("knee", w) - seen.knee * by) ** 2 + 1.5 * (size("hem", w) - seen.hem * by) ** 2 + (1 + (hip - 1) * Math.max(0, w - 1) - by) ** 2; if (miss < least) { least = miss; best = w; } }
+  if (best < -0.05) out.leg_slim = -best;
+  if (best > 0.05) { if (best < 1.95) out.leg_wide = best > 1 ? 2 - best : best; if (best > 1.05) out.leg_baggy = best - 1; }
+  const lean = (seen.spread - rail) * on;
+  if (base.legs.rail !== undefined && lean > 0.015) out.hang_splay = clamp(lean / 0.1, 0, 1.3);
   // Cropped: the part above the crotch takes a larger share of the whole than usual, though it is not high itself. Laid flat at the usual length it is not cropped, whatever the crotch looks like.
   if (base.id === "base-trousers") { const share = seen.rise / seen.length, cut = 1 - RISE / share, full = Math.abs(seen.length / flat.length - 0.98) < 0.06; if (!closed && !full && seen.rise < 0.66 && cut > 0.065) out.len_short = clamp((cut * base.length) / -base.len.short, 0, 1.1); }
   else { const short = seen.length - flat.length; if (short < -0.05) out.len_short = clamp((short * base.half * 2) / base.len.short, 0, 1.1); }
   return out;
+}
+/** The base with its proportions built in, and the morphs that are left for the mannequin and the rail. A cut that has a shape of its own on the rail, `<cut>_hang`, takes the place of the plain one there by its weight. `hang_splay` opens the legs on the rail. */
+export function bakeMorphs(base: Float32Array, all: Record<string, Float32Array>, weights: Record<string, number>): { places: Float32Array; morphs: Record<string, Float32Array> } {
+  const places = base.slice(), morphs: Record<string, Float32Array> = {}, add = (to: Float32Array, m: Float32Array, k: number) => { for (let i = 0; i < to.length; i++) to[i] += m[i] * k; };
+  for (const [name, m] of Object.entries(all)) { if (/^(len|arm|leg)_|^hang_/.test(name)) { if (weights[name] && !name.includes("hang")) add(places, m, weights[name]); } else morphs[name] = m; }
+  const plain = morphs.hang, own = Object.entries(all).filter(([n]) => n.endsWith("_hang") && weights[n.slice(0, -5)]);
+  if (plain && (own.length || weights.hang_splay)) {
+    const hang = morphs.hang = plain.slice();
+    for (const [name, m] of own) { const cut = name.slice(0, -5), k = weights[cut]; add(hang, m, k); add(hang, plain, -k); add(hang, all[cut], -k); }
+    if (weights.hang_splay && all.hang_splay) add(hang, all.hang_splay, weights.hang_splay);
+  }
+  return { places, morphs };
 }
 const RISE = 0.25, flatTo = (a: number, b: number, t: number) => a + (b - a) * t;

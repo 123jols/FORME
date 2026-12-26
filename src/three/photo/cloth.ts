@@ -20,7 +20,8 @@ const HEAD = `
 const BODY = `
   if (gl_FrontFacing && vPhoto.x >= 0.0) {
     vec2 du = dFdx(vPhoto) * 0.66, dv = dFdy(vPhoto) * 0.66;
-    if (photoOn) diffuseColor.rgb = textureGrad(photoMap, vPhoto, du, dv).rgb;
+    // The studio gives matt cloth a little less than full light; measured against photos, this brings their colours back.
+    if (photoOn) diffuseColor.rgb = min(textureGrad(photoMap, vPhoto, du, dv).rgb * 1.18, vec3(1.0));
     if (printOn && all(greaterThanEqual(vPhoto, printClip.xy)) && all(lessThanEqual(vPhoto, printClip.zw))) {
       mat2 turn = mat2(printTurn.x, -printTurn.y, printTurn.y, printTurn.x);
       vec2 q = turn * (vPhoto - printBox.xy) / printBox.zw + 0.5, qx = turn * du / printBox.zw, qy = turn * dv / printBox.zw;
@@ -31,6 +32,15 @@ const BODY = `
       c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
       diffuseColor.rgb = mix(diffuseColor.rgb, c, ink.a * (printTile ? 1.0 : edge.x * edge.y));
     }
+  }`;
+
+/** The photo already shows how its cloth shines. A second shine on top would only make its colours pale. */
+const SHINE = `
+  if (photoOn && gl_FrontFacing && vPhoto.x >= 0.0) {
+    material.specularColor *= 0.15; material.specularColorBlended *= 0.15; material.specularF90 *= 0.15;
+    #ifdef USE_SHEEN
+      material.sheenColor = vec3(0.0);
+    #endif
   }`;
 
 /** Lays a photo and a print onto a cloth material. Colour only: normal and roughness maps go on as they are. Setting again never compiles again. */
@@ -48,7 +58,7 @@ export function dressPhoto(m: MeshPhysicalMaterial, panels: PhotoPanels | null, 
       before(s, gl);
       Object.assign(s.uniforms, own);
       s.vertexShader = `#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\nvarying vec2 vPhoto;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPhoto = uv1;");
-      s.fragmentShader = `${HEAD}\n${s.fragmentShader}`.replace("#include <map_fragment>", `#include <map_fragment>${BODY}`);
+      s.fragmentShader = `${HEAD}\n${s.fragmentShader}`.replace("#include <map_fragment>", `#include <map_fragment>${BODY}`).replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>${SHINE}`);
     };
     m.customProgramCacheKey = () => `${key()}|photo`;
     m.needsUpdate = true;

@@ -176,6 +176,6 @@ def export(gid, g, B, tint=None, looks=None, rigid=False, layout=None):
     subprocess.run(['node', os.path.join(C.R, '..', 'scripts', 'pack-garment.mjs'), raw, os.path.join(out, gid + '.glb')], check=True)
     if layout is not None: layout.write(os.path.join(out, gid + '.photo.json'))
     # on a hanger nobody is inside
-    st = [(g.W[k], g.sew.T) for k in g.names if k != 'hang']; cov = hides(B, st); under = cov | hides(B, st, 14, .45, 2); np.r_[np.packbits(cov, bitorder='little'), np.packbits(under, bitorder='little')].tofile(os.path.join(out, gid + '.hides.bin'))
+    st = [(g.W[k], g.sew.T) for k in g.names if 'hang' not in k]; cov = hides(B, st); under = cov | hides(B, st, 14, .45, 2); np.r_[np.packbits(cov, bitorder='little'), np.packbits(under, bitorder='little')].tofile(os.path.join(out, gid + '.hides.bin'))
     print(gid, 'verts', nv, 'slots', [s for s, *_ in tot], 'KB', os.path.getsize(os.path.join(out, gid + '.glb'))//1024, 'hides', cov.sum(), 'covers', under.sum(), flush=True)
     return tot, cov

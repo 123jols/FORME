@@ -43,8 +43,10 @@ function sortOuter(outer: Float32Array): void {
     order[at] = i; sorted[at * 3] = outer[i * 3]; sorted[at * 3 + 1] = outer[i * 3 + 1]; sorted[at * 3 + 2] = outer[i * 3 + 2];
   }
 }
-/** Index of the nearest outer vertex within REACH, or -1. */
-function nearest(x: number, y: number, z: number): number {
+/** How far the arm carries each cloth vertex, 0..1. At rest a sleeve lies against the trunk, but it goes its own way with the arm: cloth of the trunk must not give way to it, nor to the trunk a sleeve. */
+export interface Carried { inner: ArrayLike<number>; outer: ArrayLike<number> }
+/** Index of the nearest outer vertex within REACH, or -1. arm: only cloth that the arm carries about as much. */
+function nearest(x: number, y: number, z: number, arm = 0, arms?: ArrayLike<number>): number {
   const cx = Math.floor((x - lx) / CELL), cy = Math.floor((y - ly) / CELL), cz = Math.floor((z - lz) / CELL);
   if (cx < -WIDE || cy < -WIDE || cz < -WIDE || cx >= nx + WIDE || cy >= ny + WIDE || cz >= nz + WIDE) return -1;
   let best = REACH * REACH, at = -1;
@@ -54,7 +56,7 @@ function nearest(x: number, y: number, z: number): number {
       const row = (a * ny + b) * nz, end = first[row + c1 + 1];
       for (let j = first[row + c0]; j < end; j++) {
         const dx = x - sorted[j * 3], dy = y - sorted[j * 3 + 1], dz = z - sorted[j * 3 + 2], d = dx * dx + dy * dy + dz * dz;
-        if (d < best) { best = d; at = j; }
+        if (d < best && (!arms || Math.abs(arms[order[j]] - arm) < 0.5)) { best = d; at = j; }
       }
     }
     if (best <= r * CELL * r * CELL) break; // nothing in the cells farther out can be nearer
@@ -70,13 +72,13 @@ interface Graph { start: ArrayLike<number>; ring: ArrayLike<number> }
  * Moves every inner vertex that lies outside the outer cloth back to just under it, along the outer normal.
  * The cloth around it follows. Both layers are lists of cloth vertices (n * 3). Changes `inner` and returns whether anything moved.
  */
-export function settle(inner: Float32Array, outer: Float32Array, outerNormals: Float32Array, move: Float32Array, graph?: Graph, gap = GAP): boolean {
+export function settle(inner: Float32Array, outer: Float32Array, outerNormals: Float32Array, move: Float32Array, graph?: Graph, gap = GAP, carried?: Carried): boolean {
   sortOuter(outer);
   if (must.length < move.length) { must = new Float32Array(move.length); from = new Float32Array(move.length); }
   let any = false;
   move.fill(0);
   for (let v = 0; v < inner.length; v += 3) {
-    const x = inner[v], y = inner[v + 1], z = inner[v + 2], at = nearest(x, y, z) * 3;
+    const x = inner[v], y = inner[v + 1], z = inner[v + 2], at = nearest(x, y, z, carried?.inner[v / 3], carried?.outer) * 3;
     if (at < 0) continue;
     const ux = outerNormals[at], uy = outerNormals[at + 1], uz = outerNormals[at + 2], rx = x - outer[at], ry = y - outer[at + 1], rz = z - outer[at + 2];
     const h = rx * ux + ry * uy + rz * uz;

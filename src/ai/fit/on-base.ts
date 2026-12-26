@@ -5,7 +5,7 @@ import { loadBlob } from "@/state/blobs";
 import { ProviderError } from "../providers/types";
 import type { View } from "../vision/desk";
 import { openVision, type VisionSession } from "../vision/session";
-import { baseFor, legBaseFor, hasHood, reachOf, shapeLegs, shapeTo, sleevesOf, type PhotoBase } from "./bases";
+import { baseFor, legBaseFor, filled, hasHood, reachOf, shapeLegs, shapeTo, sleevesOf, type PhotoBase } from "./bases";
 import { LEG_POINTS, LEGS_SURE, legSizes } from "./legs";
 import { SURE, withNeck } from "./points";
 import { parseTemplate, type Marks, type PhotoTemplate } from "./template";
@@ -55,7 +55,8 @@ async function legsOnBase(item: Item, file: Blob, back: Blob | null | undefined,
     const base = found && legBaseFor(item, seen && found.agree >= LEGS_SURE ? seen.length : null), template = base && (await templateOf(base.id));
     if (!found || !base || !template) return null;
     const behind = back ? await vision.call("legs", [`${id}-back`, view(back), null], run) : null;
-    const made = await vision.call("atlas", [template, { front: { id, view: view(file), marks: found.marks, outline: found.outline, print: null }, ...(back && behind ? { back: { id: `${id}-back`, view: view(back), marks: behind.marks, outline: behind.outline, print: null } } : {}) }, clothKind(item.pattern), 2048], run);
+    const size = (f: typeof found) => { const s = legSizes(f.marks, f.outline, f.aspect); return s ? filled(base, s) : 0; };
+    const made = await vision.call("atlas", [template, { front: { id, view: view(file), marks: found.marks, outline: found.outline, print: null, round: size(found) }, ...(back && behind ? { back: { id: `${id}-back`, view: view(back), marks: behind.marks, outline: behind.outline, print: null, round: size(behind) } } : {}) }, clothKind(item.pattern), 2048], run);
     if (!made) return null;
     const unsure = found.agree < LEGS_SURE;
     return { base, weights: shapeLegs(base, seen, found.closed), points: found.marks, ask: unsure ? [LOOK.unsure] : found.closed ? [LOOK.legs] : [], unsure, atlas: made.atlas, hex: made.base, seen: made.seen };

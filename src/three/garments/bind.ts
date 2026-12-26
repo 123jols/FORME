@@ -51,6 +51,56 @@ export function clothDisplacement(c: Cloth, bodyDelta: Float32Array, out: Float3
   if (from !== out) out.set(from);
 }
 
+/** Least distance kept between cloth and skin on a body of another shape, metres. Cloth that lies closer on the base mannequin stays as close as it was. */
+const CLEAR = 0.004, SPREAD_STEPS = 6;
+
+/**
+ * Evening out can leave cloth behind where the body grows locally, such as at the bust. Moves it out of the skin again, with its surroundings.
+ * `at` holds the cloth vertices as evened out, `was` the same before the body changed shape. `at` and `moved` change in place.
+ */
+export function clearOfBody(c: Cloth, was: Float32Array, at: Float32Array, moved: Float32Array, body: { rest: Float32Array; delta: Float32Array; normals: Float32Array }): boolean {
+  const { rest, delta, normals } = body, n = c.loose.length;
+  let need = new Float32Array(n), next = new Float32Array(n), any = false;
+  for (let v = 0; v < n; v++) {
+    let nx = 0, ny = 0, nz = 0, now = 0, before = 0;
+    need[v] = 0;
+    if (c.loose[v] === 0) continue; // follows the skin exactly
+    for (let k = v * 4; k < v * 4 + 4; k++) { const w = c.bindWt[k], b = c.bindIdx[k] * 3; nx += w * normals[b]; ny += w * normals[b + 1]; nz += w * normals[b + 2]; }
+    const l = Math.hypot(nx, ny, nz);
+    if (l < 0.5) continue; // the skin turns too sharply here to say which way is out
+    nx /= l; ny /= l; nz /= l;
+    for (let k = v * 4; k < v * 4 + 4; k++) {
+      const w = c.bindWt[k], b = c.bindIdx[k] * 3, q = v * 3;
+      if (w === 0) continue;
+      now += w * ((at[q] - rest[b]) * nx + (at[q + 1] - rest[b + 1]) * ny + (at[q + 2] - rest[b + 2]) * nz);
+      before += w * ((was[q] - rest[b] + delta[b]) * nx + (was[q + 1] - rest[b + 1] + delta[b + 1]) * ny + (was[q + 2] - rest[b + 2] + delta[b + 2]) * nz);
+    }
+    const short = Math.min(CLEAR, before) - now;
+    if (short > 0) { need[v] = short; any = true; }
+  }
+  if (!any) return false;
+  const own = need.slice(0, n);
+  for (let s = 0; s < SPREAD_STEPS; s++) { // the cloth around rises too, so that no bump shows
+    for (let v = 0; v < n; v++) {
+      let sum = 0;
+      const a = c.start[v], e = c.start[v + 1];
+      for (let k = a; k < e; k++) sum += need[c.ring[k]];
+      next[v] = c.loose[v] === 0 || a === e ? own[v] : Math.max(own[v], sum / (e - a));
+    }
+    [need, next] = [next, need];
+  }
+  for (let v = 0; v < n; v++) {
+    const h = need[v];
+    if (h === 0) continue;
+    let nx = 0, ny = 0, nz = 0;
+    for (let k = v * 4; k < v * 4 + 4; k++) { const w = c.bindWt[k], b = c.bindIdx[k] * 3; nx += w * normals[b]; ny += w * normals[b + 1]; nz += w * normals[b + 2]; }
+    const f = h / (Math.hypot(nx, ny, nz) || 1), q = v * 3;
+    at[q] += nx * f; at[q + 1] += ny * f; at[q + 2] += nz * f;
+    moved[q] += nx * f; moved[q + 1] += ny * f; moved[q + 2] += nz * f;
+  }
+  return true;
+}
+
 /** Collects the cloth graph from all parts. Two cloth vertices are neighbours when a triangle edge joins them. */
 export function buildCloth(parts: readonly { shape: GarmentShape }[], bodyRest: Float32Array, rigid = false): Cloth {
   let n = 0;

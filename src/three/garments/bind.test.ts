@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCloth, clothDisplacement, coveredAbove, deform, joinNormals, push, seamsOf, unpackBits, visibleIndex, weldedNormals, type GarmentShape } from "./bind";
+import { buildCloth, clearOfBody, clothDisplacement, coveredAbove, deform, joinNormals, push, seamsOf, unpackBits, visibleIndex, weldedNormals, type GarmentShape } from "./bind";
 
 /** Two triangles forming a unit square, split into six vertices along the diagonal. */
 const square = (): GarmentShape => ({
@@ -88,4 +88,27 @@ it("does not tear a seam between two materials open when the cloth is pushed out
   expect([...flat.base.slice(3, 9)]).toEqual([...wall.base.slice(0, 3), ...wall.base.slice(9, 12)]);
   expect(flat.base[0]).toBe(0); // away from the seam nothing changes
   expect(flat.base[2]).toBeCloseTo(0.1);
+});
+
+describe("clearOfBody", () => {
+  /** A square of cloth hanging 2 cm in front of a skin whose first corner has grown by `grow`. */
+  const worn = (grow: number) => {
+    const s = square(), base = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), was = base.map((x, i) => (i % 3 === 2 ? 0.02 : x));
+    s.base = s.base.map((x, i) => (i % 3 === 2 ? 0.02 : x)); s.bindIdx = [0, 1, 2, 0, 2, 3].flatMap((i) => [i, 0, 0, 0]); s.bindWt = Array.from({ length: 24 }, (_, i) => (i % 4 ? 0 : 1));
+    const delta = new Float32Array(12); delta[2] = grow;
+    const rest = base.map((x, i) => x + delta[i]), normals = base.map((_, i) => (i % 3 === 2 ? 1 : 0)), at = was.slice(), moved = new Float32Array(12);
+    return { hit: clearOfBody(buildCloth([{ shape: s }], base), was, at, moved, { rest, delta, normals }), at, moved };
+  };
+  it("lifts cloth that the skin has grown through, and its neighbours with it", () => {
+    const { hit, at, moved } = worn(0.05);
+    expect(hit).toBe(true);
+    expect(at[2]).toBeCloseTo(0.054, 5);
+    expect(moved[5]).toBeGreaterThan(0);
+    expect(at[2]).toBeCloseTo(0.02 + moved[2], 5);
+  });
+  it("leaves cloth alone that still hangs clear", () => {
+    const { hit, moved } = worn(0.01);
+    expect(hit).toBe(false);
+    expect([...moved].every((x) => x === 0)).toBe(true);
+  });
 });

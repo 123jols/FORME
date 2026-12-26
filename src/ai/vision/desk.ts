@@ -129,13 +129,13 @@ export function createDesk(run: Run) {
       return { image: await blobOf(tile), scale };
     },
     /** Lays the photos onto the garment's flat texture. `print` is taken out, because it is a layer of its own. */
-    async atlas(template: PhotoTemplate, photos: Partial<Record<Side, { id: string; view: View; marks: Marks; outline: Found["outline"]; print: Box4 | null }>>, kind: ClothKind, size: number): Promise<{ atlas: Blob; base: string; seen: { front: boolean; back: boolean; sleeves: boolean } } | null> {
+    async atlas(template: PhotoTemplate, photos: Partial<Record<Side, { id: string; view: View; marks: Marks; outline: Found["outline"]; print: Box4 | null; /** trousers: see mapLegs */ round?: number }>>, kind: ClothKind, size: number): Promise<{ atlas: Blob; base: string; seen: { front: boolean; back: boolean; sleeves: boolean } } | null> {
       const sources: Partial<Record<Side, Source>> = {};
       // The front comes last, so that it is still open when the person goes on working on it.
       for (const side of ["back", "front"] as const) {
         const p = photos[side];
         if (!p) continue;
-        const j = await open(p.id, p.view), alpha = await mask(j), s = p.print ? await small(j) : null, panels = (template.islands[`${side}L`] ? mapLegs : mapTop)(template, side, p.marks, p.outline, j.px.width / j.px.height);
+        const j = await open(p.id, p.view), alpha = await mask(j), s = p.print ? await small(j) : null, aspect = j.px.width / j.px.height, panels = template.islands[`${side}L`] ? mapLegs(template, side, p.marks, p.outline, aspect, p.round) : mapTop(template, side, p.marks, p.outline, aspect);
         if (panels) sources[side] = { ...clothOnly(j.px, alpha, p.print && s ? { box: p.print, ink: s.ink, width: s.px.width, height: s.px.height } : null), panels };
       }
       if (!sources.front && !sources.back) return null;

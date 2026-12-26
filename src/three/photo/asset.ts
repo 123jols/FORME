@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture, type MeshPhysicalMaterial } from "three";
-import { baseUrl } from "@/ai/fit/bases";
+import { baseUrl, bakeMorphs } from "@/ai/fit/bases";
 import { readOnBase, type OnBase } from "@/ai/fit/on-base";
 import { readWearable, type Wearable } from "@/ai/fit/wearable";
 import type { ClosetItem, FabricId, FitId } from "@/contracts";
@@ -72,9 +72,8 @@ export async function readPhoto(url: string, bodyVerts: number): Promise<Garment
 async function dressBase(r: OnBase, bodyVerts: number): Promise<GarmentAsset> {
   const url = baseUrl(r.base.id), base = await acquireGarment(url, bodyVerts).catch((e: unknown) => { releaseGarment(url); throw e; }), atlas = await atlasOf(r.atlas).catch((e: unknown) => { releaseGarment(url); throw e; });
   const parts = base.parts.map((p, i): GarmentPart => {
-    const source = new BufferGeometry(), places = p.shape.base.slice(), morphs: Record<string, Float32Array> = {};
+    const source = new BufferGeometry(), { places, morphs } = bakeMorphs(p.shape.base, p.shape.morphs, r.weights);
     for (const n of ["uv", "uv1", "color", "skinIndex", "skinWeight"]) if (p.source.hasAttribute(n)) source.setAttribute(n, p.source.getAttribute(n));
-    for (const [name, m] of Object.entries(p.shape.morphs)) { const k = r.weights[name]; if (k) for (let v = 0; v < places.length; v++) places[v] += m[v] * k; if (!/^(len|arm|leg)_/.test(name)) morphs[name] = m; }
     source.setAttribute("position", new BufferAttribute(places, 3));
     source.userData.photo = { atlas } satisfies MadeLook;
     if (i === 0) source.addEventListener("dispose", () => { atlas.dispose(); (atlas.image as ImageBitmap).close(); releaseGarment(url); });

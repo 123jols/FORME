@@ -82,14 +82,14 @@ function likeTrousers(m: Marks, on: Uint8Array, { w, h }: Px, closed: boolean): 
 }
 
 /** What the outline says about the cut, in widths of the hip: outer length, how much of it is above the crotch, and width of the leg high on the thigh, at the knee and below it. */
-export interface LegSizes { length: number; rise: number; thigh: number; knee: number; hem: number }
+export interface LegSizes { length: number; rise: number; thigh: number; knee: number; hem: number; /** width of the waistband */ waist: number; /** how far the legs lean outwards on their way down: across for each part down */ spread: number }
 /** One leg each, and both together. */
 export function legSizes(m: Marks, outline: Point[], aspect: number): (LegSizes & { L: LegSizes; R: LegSizes }) | null {
   if (LEG_POINTS.some((n) => !m[n])) return null;
   const P = ([x, y]: Point): Point => [x * aspect, y], loop = outline.map(P), e = { L: edges(m, loop, "L", P), R: edges(m, loop, "R", P) }, hip = distance(e.L.hip, e.R.hip) || 1;
-  const one = ({ above, below, inner }: ReturnType<typeof edges>): LegSizes => { const wide = (...ts: number[]) => ts.reduce((s, t) => s + distance(at(inner, t), at(below, t)), 0) / ts.length / hip; return { length: (long(above) + long(below)) / hip, rise: long(above) / hip, thigh: wide(0.08, 0.14), knee: wide(0.34, 0.4), hem: wide(0.65, 0.75, 0.85) }; };
-  const L = one(e.L), R = one(e.R), mean = (k: keyof LegSizes) => (L[k] + R[k]) / 2;
-  return { length: mean("length"), rise: mean("rise"), thigh: mean("thigh"), knee: mean("knee"), hem: mean("hem"), L, R };
+  const waist = distance(P(m.waistL), P(m.waistR)) / hip, one = ({ above, below, inner }: ReturnType<typeof edges>, side: number): LegSizes => { const wide = (...ts: number[]) => ts.reduce((s, t) => s + distance(at(inner, t), at(below, t)), 0) / ts.length / hip; return { length: (long(above) + long(below)) / hip, rise: long(above) / hip, thigh: wide(0.08, 0.14), knee: wide(0.34, 0.4), hem: wide(0.65, 0.75, 0.85), waist, spread: (side * (mid(at(inner, 0.9), at(below, 0.9))[0] - mid(at(inner, 0.15), at(below, 0.15))[0])) / (mid(at(inner, 0.9), at(below, 0.9))[1] - mid(at(inner, 0.15), at(below, 0.15))[1] || 1) }; };
+  const L = one(e.L, -1), R = one(e.R, 1), mean = (k: keyof LegSizes) => (L[k] + R[k]) / 2;
+  return { length: mean("length"), rise: mean("rise"), thigh: mean("thigh"), knee: mean("knee"), hem: mean("hem"), waist, spread: mean("spread"), L, R };
 }
 const N = 65;
 const at = (l: Point[], t: number): Point => { const f = Math.min(l.length - 1.0001, Math.max(0, t * (l.length - 1))), i = Math.floor(f); return mix(l[i], l[i + 1], f - i); };
@@ -126,8 +126,10 @@ export function placeOnLeg(i: Island): (u: number, v: number) => Point {
     return [left ? x : 1 - x, v < crotch[1] ? (v - top) / (crotch[1] - top) : 1 + (v - crotch[1]) / (low - crotch[1])];
   };
 }
-/** Maps for both legs of one side. null when a mark is missing. */
-export function mapLegs(t: PhotoTemplate, side: Side, m: Marks, outline: Point[], aspect: number): PanelMap[] | null {
+/** Where a share of the panel, from the outer edge, comes to lie across the leg when the leg is filled and seen from the front: a half pipe below the crotch, a quarter of the hips above it. Measured on base-trousers. */
+const seenAt = (x: number, y: number): number => { const pipe = (1 + Math.sin(Math.PI * (x - 0.5))) / 2, hips = 0.7 * (1 - Math.cos((Math.PI * x) / 2)) + 0.3 * x, k = Math.min(1, Math.max(0, (y - 0.85) / 0.25)); return hips + (pipe - hips) * k; };
+/** Maps for both legs of one side. null when a mark is missing. `round`: 0 for trousers laid flat, whose picture shows the whole panel, to 1 for a pair filled by a body, whose picture shows its sides at a slant: a pocket near the edge is then wider on the cloth than in the photo. */
+export function mapLegs(t: PhotoTemplate, side: Side, m: Marks, outline: Point[], aspect: number, round = 0): PanelMap[] | null {
   if (LEG_POINTS.some((n) => !m[n])) return null;
   const P = ([x, y]: Point): Point => [x * aspect, y], loop = outline.map(P), W = mid(P(m.waistL), P(m.waistR)), C = P(m.crotch), half = distance(P(m.waistL), P(m.waistR)) / 2;
   // The top of the waistband where the middle seam meets it: seen in the outline, near the line between both corners.
@@ -137,7 +139,7 @@ export function mapLegs(t: PhotoTemplate, side: Side, m: Marks, outline: Point[]
     if (!island || ["waistOut", "waistIn", "crotch", "hemIn", "hemOut"].some((n) => !island.marks[n])) return null;
     const e = edges(m, loop, s, P), centre = spread([waistC, C], N), place = placeOnLeg(island), IN = 0.016;
     out.push({ island: name, shows: () => 1, map: (u, v) => {
-      const [x, y] = place(u, v), below = y > 1, k = below ? y - 1 : y, o = at(below ? e.below : e.above, k), i = at(below ? e.inner : centre, k);
+      const [x0, y] = place(u, v), x = x0 <= 0 || x0 >= 1 ? x0 : x0 + (seenAt(x0, y) - x0) * round * 0.9, below = y > 1, k = below ? y - 1 : y, o = at(below ? e.below : e.above, k), i = at(below ? e.inner : centre, k);
       // Clear of the soft edge of the cutout. In the middle, where both legs meet, nothing is left out.
       const f = below ? IN + x * (1 - 2 * IN) : IN + x * (1 - IN), q = mix(o, i, f), over = y < 0 ? y : y > 2 ? y - 2 : 0, down = Math.min(0.008, Math.max(-0.008, over * 0.3));
       return [q[0] / aspect, q[1] + down + (y < 0.04 ? 0.004 * (1 - y / 0.04) : y > 1.98 ? -0.004 * ((y - 1.98) / 0.02) : 0)];

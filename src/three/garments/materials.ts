@@ -25,6 +25,8 @@ export const FABRICS: Record<FabricId, FabricLook> = {
   acetate: { size: 0.1, rough: 0.16, normal: 0, coat: 0.6, plain: true },
 };
 
+const MATTE: ReadonlySet<FabricId> = new Set<FabricId>(["suede", "denim", "cotton", "mesh", "jersey", "fleece", "knit", "linen", "wool", "twill", "pinstripe", "canvas"]);
+
 const images = new TextureLoader();
 const textures = new Map<string, Promise<Texture | null>>();
 /** Fabric maps live for the whole session: there are few of them and every garment shares them. */
@@ -153,16 +155,48 @@ function washMap(file: string, anisotropy: number): Promise<Texture | null> {
   return p;
 }
 
+/** The thread of a pinstripe: lighter than dark cloth, darker than light cloth. */
+export const stripeOf = (hex: string): Color => { const c = new Color(hex), light = c.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6; return c.lerp(new Color(light ? "#3c3f46" : "#d9d5cb"), light ? 0.5 : 0.45); };
+/** Metres between two stripes, and the width of one. */
+const STRIPE = { gap: 0.016, width: 0.0014 };
+/** Drawn by the shader, not by the fabric map: a map can only darken the colour, and black cloth needs a lighter thread that stays visible from afar. */
+function pinstripe(m: MeshPhysicalMaterial, hex: string | null): void {
+  type Stripe = { stripeTo: { value: Color }; stripeOn: { value: number } };
+  let u = m.userData.stripe as Stripe | undefined;
+  if (!u) {
+    if (!hex) return;
+    const own: Stripe = u = { stripeTo: { value: new Color() }, stripeOn: { value: 1 } };
+    m.userData.stripe = own;
+    const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (s, gl) => {
+      before(s, gl);
+      Object.assign(s.uniforms, own);
+      s.vertexShader = `varying float vStripe;\n${s.vertexShader}`.replace("#include <begin_vertex>", `#include <begin_vertex>\n vStripe = uv.x / ${STRIPE.gap.toFixed(4)};`);
+      s.fragmentShader = `uniform vec3 stripeTo; uniform float stripeOn; varying float vStripe;\n${s.fragmentShader}`
+        .replace("#include <map_fragment>", `float across = max(fwidth(vStripe), 0.0001), thread = max(${(STRIPE.width / STRIPE.gap / 2).toFixed(4)}, across * 0.5);
+          float stripe = (1.0 - smoothstep(thread, thread + across, abs(fract(vStripe) - 0.5))) * sqrt(${(STRIPE.width / STRIPE.gap / 2).toFixed(4)} / thread);
+          diffuseColor.rgb = mix(diffuseColor.rgb, stripeTo * vColor.rgb, stripe * stripeOn);\n#include <map_fragment>`);
+    };
+    m.customProgramCacheKey = () => `${key()}|stripe`;
+    m.needsUpdate = true;
+  }
+  u.stripeOn.value = hex ? 1 : 0;
+  if (hex) u.stripeTo.value.copy(stripeOf(hex));
+}
+
 /** Colour applies at once; fabric maps follow when they have loaded. A missing map leaves a plain surface. */
 export async function dressMaterial(m: MeshPhysicalMaterial, look: Look, anisotropy: number): Promise<void> {
   const f = FABRICS[look.fabric];
   m.color.set(look.hex); m.roughness = look.rough ?? f.rough; m.metalness = look.metal ?? f.metal ?? 0; m.clearcoat = look.coat ?? f.coat ?? 0; m.clearcoatRoughness = 0.45;
-  m.sheen = f.sheen ?? 0; m.sheenRoughness = 0.8; m.sheenColor.set(look.hex).lerp(new Color("#ffffff"), 0.3);
+  // Threads scatter light instead of mirroring it: with the full reflection of a smooth surface the white studio lies over dark and saturated cloth like dust.
+  m.specularIntensity = MATTE.has(look.fabric) ? 0.3 : 1;
+  m.sheen = f.sheen ?? 0; m.sheenRoughness = 0.8; m.sheenColor.set(look.hex).lerp(new Color("#ffffff"), 0.06);
   m.userData.fabric = look.fabric;
   if (look.inside) lineInside(m, look.inside);
   const washed = look.wash ? washOut(m, look.hex, look.wash, anisotropy) : undefined;
   if (look.opacity !== undefined && look.opacity < 1) { m.transparent = true; m.depthWrite = false; m.userData.glass = look.opacity; m.opacity = look.opacity; }
   if (m.name === "stitch") return;
+  pinstripe(m, look.fabric === "pinstripe" ? look.hex : null);
   if (f.plain) {
     if (m.map || m.normalMap || m.roughnessMap) { m.map = m.normalMap = m.roughnessMap = null; m.needsUpdate = true; }
     return;

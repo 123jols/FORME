@@ -3,11 +3,11 @@ import type { FitId, GarmentDef, OutfitItem } from "@/contracts";
 import { getGarments } from "@/state/garments";
 import type { FigureBody, Wardrobe, WardrobeOptions } from "../types";
 import { layerOf, placeOf } from "@/lib/outfit";
-import { buildCloth, clothDisplacement, coveredAbove, deform, joinNormals, push, seamsOf, visibleIndex, weldedNormals, type Cloth, type Seams } from "./bind";
+import { buildCloth, clearOfBody, clothDisplacement, coveredAbove, deform, joinNormals, push, seamsOf, visibleIndex, weldedNormals, type Cloth, type Seams } from "./bind";
 import { acquireGarment, releaseGarment, type GarmentAsset } from "./load";
 import { GAP, GAP_THICK, settle } from "./settle";
 import { clothOf as pictureOf, dressMade, PhotoWear } from "../photo";
-import { armBonesOf, keepSleeves, sleeveShare } from "./sleeves";
+import { armBonesOf, armShare, keepSleeves, sleeveShare } from "./sleeves";
 import { createMaterial, dressMaterial, partLook } from "./materials";
 
 const FADE_MS = 280;
@@ -17,7 +17,7 @@ const SETTLE_MS = 150;
 
 interface Piece { mesh: SkinnedMesh; material: MeshPhysicalMaterial; part: GarmentAsset["parts"][number]; scratch: Float32Array; /** Per vertex, see sleeves.ts. */ sleeve: Float32Array | null; undraped?: Float32Array }
 interface Worn {
-  def: GarmentDef & { glb: string }; item: OutfitItem; asset: GarmentAsset; group: Group; pieces: Piece[]; cloth: Cloth; seams: Seams; photo: PhotoWear; /** Piece and vertex where each cloth vertex is found. */ rep: Int32Array; moved: Float32Array; spare: Float32Array; /** How far each cloth vertex gave way to the layers above, last time that was worked out. */ give: Float32Array | null;
+  def: GarmentDef & { glb: string }; item: OutfitItem; asset: GarmentAsset; group: Group; pieces: Piece[]; cloth: Cloth; seams: Seams; photo: PhotoWear; /** Piece and vertex where each cloth vertex is found. */ rep: Int32Array; /** How far the arm carries it, 0..1. */ arm: Float32Array; moved: Float32Array; spare: Float32Array; /** How far each cloth vertex gave way to the layers above, last time that was worked out. */ give: Float32Array | null;
   layer: number; weights: Record<string, number>; opacity: number; leaving: boolean;
 }
 
@@ -38,7 +38,7 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
 
   /** Shapes everything that is worn, then lets each layer give way to the ones above it. */
   function shapeAll(): void {
-    clearTimeout(later);
+    clearTimeout(later); feelSkin();
     for (const w of worn.values()) w.give = null;
     for (const w of worn.values()) shape(w);
     for (const w of leaving) shape(w);
@@ -46,7 +46,7 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
     for (let i = 1; i < soft.length; i++) {
       const w = soft[i], places = gather(w, "position"), rest = places.slice(), spare = new Float32Array(places.length);
       let moved = false;
-      for (const over of soft.slice(0, i)) if (over.layer > w.layer) moved = settle(places, gather(over, "position", true), gather(over, "normal"), spare, w.cloth, over.def.slot === "outerwear" ? GAP_THICK : GAP) || moved;
+      for (const over of soft.slice(0, i)) if (over.layer > w.layer) moved = settle(places, gather(over, "position", true), gather(over, "normal"), spare, w.cloth, over.def.slot === "outerwear" ? GAP_THICK : GAP, { inner: w.arm, outer: over.arm }) || moved;
       if (!moved) continue;
       const give = w.give = places.map((x, k) => x - rest[k]);
       for (const { mesh, part, scratch } of w.pieces) {
@@ -60,13 +60,36 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
   const join = (w: Worn) => { if (w.seams.id.length) joinNormals(w.seams, w.pieces.map((p) => p.scratch), w.pieces.map((p) => p.mesh.geometry.getAttribute("normal").array as Float32Array)); };
   /** Runs on every frame while a measurement is dragged, so the costly fitting of the layers waits for the end. */
   function follow(): void {
+    feelSkin();
     for (const w of worn.values()) shape(w);
     for (const w of leaving) shape(w);
     clearTimeout(later);
     if (worn.size > 1) later = setTimeout(() => { shapeAll(); o.invalidate(); }, SETTLE_MS);
   }
+  /** Normals of the skin for the current measurements, or null while the body is the base mannequin. */
+  let skin: Float32Array | null = null;
+  const skinWeld = Uint32Array.from({ length: count }, (_, i) => i);
+  function feelSkin(): void {
+    if (!body.delta.some((x) => x !== 0)) { skin = null; return; }
+    skin ??= new Float32Array(count * 3);
+    weldedNormals(body.rest, body.triangles, skinWeld, new Float32Array(count * 3), skin);
+  }
   function shape(w: Worn): void {
     clothDisplacement(w.cloth, body.delta, w.moved, w.spare);
+    if (skin && !w.asset.rigid && w.weights.hang !== 1) {
+      const n = w.rep.length / 2, at = new Float32Array(n * 3).fill(9), was = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const p = w.rep[i * 2], q = w.rep[i * 2 + 1] * 3;
+        if (p < 0) continue;
+        const { base, morphs } = w.asset.parts[p].shape;
+        for (let k = 0; k < 3; k++) {
+          let x = base[q + k];
+          for (const name in w.weights) if (w.weights[name] && morphs[name]) x += w.weights[name] * morphs[name][q + k];
+          was[i * 3 + k] = x; at[i * 3 + k] = x + w.moved[i * 3 + k];
+        }
+      }
+      clearOfBody(w.cloth, was, at, w.moved, { rest: body.rest, delta: body.delta, normals: skin });
+    }
     const places = w.pieces.map(({ mesh, part }) => {
       const pos = mesh.geometry.getAttribute("position").array as Float32Array;
       deform(part.shape, w.weights, w.moved, pos);
@@ -106,8 +129,8 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
       g.add(mesh);
       return { mesh, material, part, sleeve: sleeveShare(part.source, armBones), scratch: new Float32Array(weldCount(part.shape.weld) * 3) };
     });
-    const cloth = clothOf(asset, body), size = cloth.loose.length * 3;
-    return { def, item, asset, group: g, pieces, cloth, seams: seamsOf(asset.parts.map((p) => p.shape)), photo: new PhotoWear(def.id, o.anisotropy), rep: representatives(asset, cloth.loose.length), moved: new Float32Array(size), spare: new Float32Array(size), give: null, layer: def.layer, weights: {}, opacity: 1, leaving: false };
+    const cloth = clothOf(asset, body), size = cloth.loose.length * 3, rep = representatives(asset, cloth.loose.length), shares = asset.parts.map((p) => armShare(p.source, armBones));
+    return { def, item, asset, group: g, pieces, cloth, seams: seamsOf(asset.parts.map((p) => p.shape)), photo: new PhotoWear(def.id, o.anisotropy), rep, arm: Float32Array.from({ length: cloth.loose.length }, (_, i) => (rep[i * 2] < 0 ? 0 : shares[rep[i * 2]]?.[rep[i * 2 + 1]] ?? 0)), moved: new Float32Array(size), spare: new Float32Array(size), give: null, layer: def.layer, weights: {}, opacity: 1, leaving: false };
   }
 
   function drop(w: Worn): void {
