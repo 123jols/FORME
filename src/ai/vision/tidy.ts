@@ -83,10 +83,12 @@ function carrier(lab: Float32Array, on: Uint8Array, W: number, H: number): Uint8
   if (!own.length) return out;
   const other = new Uint8Array(n);
   for (let i = 0; i < n; i++) if (on[i] && own.every((m) => apart(lab, i * 3, m) > 20)) other[i] = 1;
-  const { parts, label } = components((i) => other[i] === 1, W, H), gone = new Set<number>();
   // Coming in from the edge, and no more than a fifth of everything: a half of the garment in another colour stays.
-  for (const p of parts) { if (p.size < n * 0.0008 || p.size > cloth * 0.2) continue; const top = p.y0 <= 2 && p.y1 < y0 + (y1 - y0) * 0.35, low = p.y1 >= H - 3 && p.y0 > y0 + (y1 - y0) * 0.65; if (top || low) gone.add(p.id); }
-  for (let i = 0; i < n; i++) if (gone.has(label[i])) out[i] = 1;
+  const from = (solid: (i: number) => boolean, least: number, comes: (p: { y0: number; y1: number }) => boolean) => { const { parts, label } = components(solid, W, H), gone = new Set(parts.filter((p) => p.size > least && p.size < cloth * 0.2 && comes(p)).map((p) => p.id)); return Uint8Array.from(label, (v) => (gone.has(v) ? 1 : 0)); };
+  const top = from((i) => other[i] === 1, n * 0.0008, (p) => p.y0 <= 2 && p.y1 < y0 + (y1 - y0) * 0.35);
+  // The dark line of a fold or a pocket must not tie the jeans to the chest: there a part is what holds together without its outermost pixels.
+  const thin = near(other.map((v) => (v ? 0 : 1)), W, H, 1), low = near(from((i) => !thin[i], n * 0.0005, (p) => p.y1 >= H - 4 && p.y0 > y0 + (y1 - y0) * 0.65), W, H, 2);
+  for (let i = 0; i < n; i++) if (top[i] || (low[i] && other[i])) out[i] = 1;
   return out;
 }
 /** Middle value of each part of the colour, which single odd pixels do not move. */

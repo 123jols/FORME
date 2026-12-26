@@ -2,12 +2,13 @@
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { bakeMorphs } from "@/ai/fit/bases";
+import { bakeMorphs, railWeights, type TopShape } from "@/ai/fit/bases";
 import { readScene } from "@/three/garments/load";
 
-export async function silhouette(base: string, weights: Record<string, number>, side = 700): Promise<{ alpha: Uint8ClampedArray; width: number; height: number }> {
+export async function silhouette(base: string, given: Record<string, number>, side = 700, top?: TopShape): Promise<{ alpha: Uint8ClampedArray; width: number; height: number }> {
   const b = readFileSync(`public/assets/bases/${base}.glb`), gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, "");
   const { parts } = readScene(gltf.scene, base), alpha = new Uint8ClampedArray(side * side), metre = side / 1.2, /** the lower edge of the picture, metres */ floor = /trousers|shorts/.test(base) ? 0 : 0.5;
+  const weights = top ? { ...railWeights(parts.map((p) => p.shape), top), hang: given.hang ?? 0 } : given;
   for (const { shape: s } of parts) {
     const { places: p, morphs } = bakeMorphs(s.base, s.morphs, weights);
     for (const [n, w] of Object.entries(weights)) { if (!s.morphs[n]) throw new Error(`${base} has no ${n}`); const m = morphs[n]; if (m) for (let i = 0; i < p.length; i++) p[i] += m[i] * w; }

@@ -129,7 +129,7 @@ export function createDesk(run: Run) {
       return { image: await blobOf(tile), scale };
     },
     /** Lays the photos onto the garment's flat texture. `print` is taken out, because it is a layer of its own. */
-    async atlas(template: PhotoTemplate, photos: Partial<Record<Side, { id: string; view: View; marks: Marks; outline: Found["outline"]; print: Box4 | null; /** trousers: see mapLegs */ round?: number }>>, kind: ClothKind, size: number): Promise<{ atlas: Blob; base: string; seen: { front: boolean; back: boolean; sleeves: boolean } } | null> {
+    async atlas(template: PhotoTemplate, photos: Partial<Record<Side, { id: string; view: View; marks: Marks; outline: Found["outline"]; print: Box4 | null; /** trousers: see mapLegs */ round?: number }>>, kind: ClothKind, size: number): Promise<{ atlas: Blob; base: string; neck: string; seen: { front: boolean; back: boolean; sleeves: boolean } } | null> {
       const sources: Partial<Record<Side, Source>> = {};
       // The front comes last, so that it is still open when the person goes on working on it.
       for (const side of ["back", "front"] as const) {
@@ -140,7 +140,7 @@ export function createDesk(run: Run) {
       }
       if (!sources.front && !sources.back) return null;
       const a = paintAtlas(template, sources, size, kind);
-      return { atlas: await blobOf({ data: a.data, width: size, height: size }, "image/webp", 0.92), base: a.base, seen: a.seen };
+      return { atlas: await blobOf({ data: a.data, width: size, height: size }, "image/webp", 0.92), base: a.base, neck: a.neck, seen: a.seen };
     },
     /** Everything needed to wear the thing itself, cut from its own picture: clean outline, points, and a flat texture of front and back. */
     async wear(id: string, view: View, kind: WearKind, sleeveless: boolean, cloth: ClothKind, given: Marks | null, back: { id: string; view: View } | null): Promise<Made | null> {

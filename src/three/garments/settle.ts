@@ -117,3 +117,16 @@ export function settle(inner: Float32Array, outer: Float32Array, outerNormals: F
   if (any) for (let i = 0; i < inner.length; i++) inner[i] += move[i];
   return any;
 }
+
+/**
+ * Marks inner cloth that has outer cloth close by. `deep` says which outer cloth lies so far in from its edges that what is under it is never seen.
+ * It does not ask on which side: in a crease such as the armpit the two may still cross, and there the inner layer has to go too.
+ */
+export function markUnder(inner: Float32Array, outer: Float32Array, deep: (v: number) => boolean, carried: Carried, marked: Uint8Array): void {
+  sortOuter(outer);
+  for (let v = 0; v < marked.length; v++) {
+    if (marked[v]) continue;
+    const u = nearest(inner[v * 3], inner[v * 3 + 1], inner[v * 3 + 2], carried.inner[v], carried.outer);
+    if (u >= 0 && deep(u)) marked[v] = 1;
+  }
+}

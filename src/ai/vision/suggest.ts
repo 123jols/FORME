@@ -15,7 +15,7 @@ const KNOWN: Record<string, Partial<Tags>> = {
 };
 /** rank reads the cutout, which shows details best. rankWhole reads the untouched photo, which names the kind better, because a cutout can lose a sleeve. */
 export function describeTags(rank: (g: Group) => Guess[], rankWhole = rank): Tags {
-  const kinds = collarFirst(rankWhole("KINDS"), rank("NECKLINES")), [first, second] = kinds, kind = first.id === "none" ? null : (KINDS.find((k) => k.id === first.id) ?? null);
+  const necks = rank("NECKLINES"), kinds = shirtFirst(collarFirst(rankWhole("KINDS"), necks), rank("KINDS"), necks), [first, second] = kinds, kind = first.id === "none" ? null : (KINDS.find((k) => k.id === first.id) ?? null);
   const others = kinds.slice(1, 5).flatMap((g) => (g.score > 0.02 && g.id !== "none" ? (KINDS.find((k) => k.id === g.id) ?? []) : []));
   if (!kind) return { kind: null, sure: false, others };
   const best = (g: Group, floor: number) => { const [a] = rank(g); return a.score >= floor ? a.id : undefined; };
@@ -29,4 +29,10 @@ export function describeTags(rank: (g: Group) => Guess[], rankWhole = rank): Tag
 function collarFirst(kinds: Guess[], necks: Guess[]): Guess[] {
   const polo = kinds.find((k) => k.id === "polo");
   return kinds[0].id === "tee" && polo && polo.score > 0.2 && necks[0].id === "collar" && necks[0].score > 0.9 ? [polo, ...kinds.filter((k) => k !== polo)] : kinds;
+}
+const LIGHT_JACKETS = new Set(["bomber", "windbreaker", "denim-jacket", "blazer"]);
+/** A wide, short shirt has the outline of a light jacket. Where the whole photo leaves it open, the details decide: a shirt collar, and a cutout that looks like a shirt more than anything else. */
+function shirtFirst(kinds: Guess[], details: Guess[], necks: Guess[]): Guess[] {
+  const shirt = kinds.find((k) => k.id === "shirt"), [first] = kinds;
+  return shirt && LIGHT_JACKETS.has(first.id) && first.score < 0.7 && details[0].id === "shirt" && necks[0].id === "collar" && necks[0].score > 0.9 ? [shirt, ...kinds.filter((k) => k !== shirt)] : kinds;
 }

@@ -135,6 +135,7 @@ function createCore(data: BodyData, model: BodyModel, fine: Fine[], wide: boolea
   const B = Float64Array.from(base), M = rows.map((r) => Float64Array.from(r));
   const P = new Float64Array(np * 3);
   const flat = new Float64Array(Math.max(...[...tapes, ...finer.map((f) => f.points)].map((t) => t.length)) * 2);
+  /** Points of each tape from side to side, as last sorted: the next body needs hardly any sorting. */ const orders = [...tapes, ...finer.map((f) => f.points)].map((t) => t.map((_, j) => j));
   const place = (w: ArrayLike<number>) => {
     P.set(B);
     for (let k = 0; k < nm; k++) { const s = w[k]; if (s) { const m = M[k]; for (let i = 0; i < P.length; i++) P[i] += s * m[i]; } }
@@ -142,63 +143,70 @@ function createCore(data: BodyData, model: BodyModel, fine: Fine[], wide: boolea
 
   const T = TARGETS.length;
   const value = new Float64Array(T), G = new Float64Array(T * nm);
-  /** Adds the distance between two points, along the chosen axes, to target t, with its derivative. */
+  // What each target owes to each point, as target, point and three directions. Values come first; the derivatives only for a step that is kept, and only for the morphs in use.
+  const owe: { t: number[]; p: number[]; u: number[] } = { t: [], p: [], u: [] }; let owed = 0;
+  const pull = (t: number, p: number, x: number, y: number, z: number) => {
+    const o = owed - 1, c = o * 3;
+    if (o >= 0 && owe.t[o] === t && owe.p[o] === p) { owe.u[c] += x; owe.u[c + 1] += y; owe.u[c + 2] += z; return; }
+    owe.t[owed] = t; owe.p[owed] = p; owe.u[c + 3] = x; owe.u[c + 4] = y; owe.u[c + 5] = z; owed++;
+  };
+  /** Adds the distance between two points, along the chosen axes, to target t. */
   const span = (t: number, a: number, b: number, axes: number[]) => {
-    let len = 0;
-    for (const c of axes) len += (P[b * 3 + c] - P[a * 3 + c]) ** 2;
-    len = Math.sqrt(len);
+    const d = [0, 0, 0]; for (const c of axes) d[c] = P[b * 3 + c] - P[a * 3 + c];
+    const len = Math.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2);
     value[t] += len;
     if (len < 1e-9) return;
-    for (const c of axes) {
-      const u = (P[b * 3 + c] - P[a * 3 + c]) / len;
-      for (let k = 0; k < nm; k++) G[t * nm + k] += u * (M[k][b * 3 + c] - M[k][a * 3 + c]);
-    }
+    pull(t, a, -d[0] / len, -d[1] / len, -d[2] / len); pull(t, b, d[0] / len, d[1] / len, d[2] / len);
   };
   /** The same along two free directions. */
   const across = (t: number, a: number, b: number, dirs: readonly (readonly number[])[]) => {
     const d = [0, 1, 2].map((c) => P[b * 3 + c] - P[a * 3 + c]), s = dirs.map((u) => u[0] * d[0] + u[1] * d[1] + u[2] * d[2]), len = Math.hypot(...s);
     value[t] += len;
     if (len < 1e-9) return;
-    for (let c = 0; c < 3; c++) {
-      const u = dirs.reduce((n, x, i) => n + (s[i] / len) * x[c], 0);
-      for (let k = 0; k < nm; k++) G[t * nm + k] += u * (M[k][b * 3 + c] - M[k][a * 3 + c]);
-    }
+    const [x, y, z] = [0, 1, 2].map((c) => dirs.reduce((n, u, i) => n + (s[i] / len) * u[c], 0));
+    pull(t, a, -x, -y, -z); pull(t, b, x, y, z);
   };
   const LEVEL = [[1, 0, 0], [0, 0, 1]];
   const XZ = [0, 2], Y = [1], XYZ = [0, 1, 2];
+  const KG = 1000 * DENSITY;
+  /** How fast the volume grows with a morph on this body. */
+  const swell = (w: ArrayLike<number>, a: number) => { const row = data.volume.h[a]; let d = data.volume.g[a]; for (let b = 0; b < nm; b++) if (w[b]) d += row[b] * w[b]; return d; };
   const evaluate = (w: ArrayLike<number>) => {
-    place(w); value.fill(0); G.fill(0);
+    place(w); value.fill(0); owed = 0;
     const at = (t: Target) => TARGETS.indexOf(t);
     span(at("height"), sole, crown, Y);
     span(at("shoulder"), shoulder[1], shoulder[0], [0]);
     tapes.forEach((tape, i) => {
       tape.forEach((p, j) => { flat[j * 2] = P[p * 3]; flat[j * 2 + 1] = P[p * 3 + 2]; });
-      const ring = hull(flat, tape.map((_, j) => j));
+      const ring = hull(flat, orders[i]);
       ring.forEach((j, n) => span(at(TAPES[i]), tape[j], tape[ring[(n + 1) % ring.length]], XZ));
     });
     span(at("arm"), acromion, elbow, XYZ); span(at("arm"), elbow, wrist, XYZ);
     span(at("leg"), sole, hip, Y); span(at("inseam"), sole, crotch, Y);
     span(at("torso"), hip, nape, Y); span(at("shoe"), heel, toe, [2]);
-    for (const { k, points, plane } of finer) {
+    for (const [n, { k, points, plane }] of finer.entries()) {
       const dirs = plane ?? LEVEL;
       points.forEach((p, j) => dirs.forEach((u, i) => { flat[j * 2 + i] = u[0] * P[p * 3] + u[1] * P[p * 3 + 1] + u[2] * P[p * 3 + 2]; }));
-      const ring = hull(flat, points.map((_, j) => j));
-      ring.forEach((j, n) => across(at(k), points[j], points[ring[(n + 1) % ring.length]], dirs));
+      const ring = hull(flat, orders[TAPES.length + n]);
+      ring.forEach((j, i) => across(at(k), points[j], points[ring[(i + 1) % ring.length]], dirs));
     }
     if (model !== "male") span(at("kneeJoint"), sole, kneeAt, Y);
     if (fine.includes("waistHeight")) {
       const t = at("waistHeight"), ring = tapes[TAPES.indexOf("waist")], n = ring.length;
-      for (const p of ring) { value[t] += (P[p * 3 + 1] - P[sole * 3 + 1]) / n; for (let k = 0; k < nm; k++) G[t * nm + k] += (M[k][p * 3 + 1] - M[k][sole * 3 + 1]) / n; }
+      for (const p of ring) { value[t] += (P[p * 3 + 1] - P[sole * 3 + 1]) / n; pull(t, p, 0, 1 / n, 0); }
+      pull(t, sole, 0, -1, 0);
     }
-    const { v0, g, h } = data.volume, kg = 1000 * DENSITY;
+    const { v0, g } = data.volume;
     let vol = v0;
-    for (let a = 0; a < nm; a++) {
-      let d = g[a];
-      for (let b = 0; b < nm; b++) d += h[a][b] * w[b];
-      vol += w[a] * (g[a] + d) / 2;
-      G[at("weight") * nm + a] = d * kg;
-    }
-    value[at("weight")] = vol * kg;
+    for (let a = 0; a < nm; a++) if (w[a]) vol += (w[a] * (g[a] + swell(w, a))) / 2;
+    value[at("weight")] = vol * KG;
+  };
+  /** Derivatives of the last evaluated body by one morph. */
+  const slopes = (w: ArrayLike<number>, k: number) => {
+    const m = M[k], { t, p, u } = owe;
+    for (let i = 0; i < T; i++) G[i * nm + k] = 0;
+    for (let i = 0; i < owed; i++) { const q = p[i] * 3, c = i * 3; G[t[i] * nm + k] += u[c] * m[q] + u[c + 1] * m[q + 1] + u[c + 2] * m[q + 2]; }
+    G[TARGETS.indexOf("weight") * nm + k] = swell(w, k) * KG;
   };
 
   let sloped = 0;
@@ -239,8 +247,10 @@ function createCore(data: BodyData, model: BodyModel, fine: Fine[], wide: boolea
       return c;
     };
     let x = from.slice(), w = spread(x, m.proportion), damp = 1e-3;
-    evaluate(w);
+    const active = (i: number) => (x[i] >= 0 ? knobs[i].up : knobs[i].down), learn = () => { for (let i = 0; i < nk; i++) slopes(w, active(i)); };
+    evaluate(w); learn();
     let best = cost(x);
+    const kept = value.slice();
     for (let it = 0; it < 24; it++) {
       const A = new Float64Array(nk * nk), r = new Float64Array(nk);
       const J = new Float64Array(T * nk), soft = Math.sqrt(ease()), tol = (t: number) => tolerance(TARGETS[t]) / (t === heavy ? soft : 1);
@@ -262,11 +272,12 @@ function createCore(data: BodyData, model: BodyModel, fine: Fine[], wide: boolea
       const c = cost(next);
       if (c < best) {
         const done = best - c < 1e-3 * (1 + c);
-        x = next; w = nw; best = c; damp = Math.max(1e-6, damp / 8);
+        x = next; w = nw; best = c; damp = Math.max(1e-6, damp / 8); kept.set(value);
         if (done) break;
+        learn();
       } else {
         damp = damp * 10 + 1e-3;
-        evaluate(w);
+        value.set(kept);
         if (damp > 1e4) break;
       }
     }

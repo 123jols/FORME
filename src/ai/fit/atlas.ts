@@ -70,6 +70,8 @@ export function sampleCloth(atlas: Uint8ClampedArray, clean: Uint8Array, size: n
   // Folds and shadows are larger than threads: taking the local mean away leaves only the threads.
   const soft = blur(tile, side, r2);
   const threads = tile.map((v, i) => v - soft[i]);
+  // Neither may a crease that runs right across the square: it would come back as lines over the whole back.
+  if (!whole) for (const step of [1, side]) for (let a = 0; a < side; a++) for (let c = 0; c < 3; c++) { const at = (b: number) => (a * (step === 1 ? side : 1) + b * step) * 3 + c; let m = 0; for (let b = 0; b < side; b++) m += threads[at(b)] / side; for (let b = 0; b < side; b++) threads[at(b)] -= m; }
   // One speck or stitch would come back in every tile as a grid of dots, so plain threads are kept within their usual strength.
   if (!whole) { const most = 1.6 * Math.sqrt(threads.reduce((s, v) => s + v * v, 0) / threads.length); threads.forEach((v, i) => { threads[i] = Math.min(most, Math.max(-most, v)); }); }
   return { mean, tile: threads, side };
@@ -82,7 +84,7 @@ function blur(a: Float32Array, n: number, r: number): Float32Array {
 const clothAt = ({ mean, tile, side }: Cloth, x: number, y: number, c: number) => { const m = (v: number) => { const k = v % (2 * side); return k < side ? k : 2 * side - 1 - k; }; return mean[c] + tile[(m(y) * side + m(x)) * 3 + c]; };
 
 /** Lines all over the cloth, up or across: at many heights the same light and dark come back at the same places. Folds are too soft and too few for that. */
-export function striped(atlas: Uint8ClampedArray, clean: Uint8Array, size: number, [l, t, r, b]: Island["box"]): boolean {
+export function striped(atlas: Uint8ClampedArray, clean: Uint8Array, size: number, [l, t, r, b]: Island["box"]): "up" | "across" | "both" | null {
   const x0 = Math.round((l + (r - l) * 0.08) * size), y0 = Math.round((t + (b - t) * 0.4) * size), w = Math.round((r - l) * 0.34 * size), h = Math.round((b - t) * 0.42 * size), BANDS = 8;
   const lines = (up: boolean) => {
     const long = up ? w : h, deep = Math.floor((up ? h : w) / BANDS), rows: Float64Array[] = [];
@@ -102,7 +104,34 @@ export function striped(atlas: Uint8ClampedArray, clean: Uint8Array, size: numbe
     for (const v of middle) if (Math.abs(v) > least) { const s = Math.sign(v); if (last && s !== last) turns++; last = s; }
     return strong > 4 && alike >= BANDS - 3 && turns >= 5;
   };
-  return lines(true) || lines(false);
+  const up = lines(true), across = lines(false);
+  return up && across ? "both" : up ? "up" : across ? "across" : null;
+}
+/** Stripes that run up and down, as one clean row that can go on for ever: the middle colour of a low band at every place across the front, cut to a whole number of repeats. A square of the photo would bring its folds along and bend the lines at every seam. */
+export function stripeRow(atlas: Uint8ClampedArray, clean: Uint8Array, size: number, [l, t, r, b]: Island["box"]): Float32Array | null {
+  const deep = Math.max(6, Math.round((b - t) * size * 0.035)), w = Math.round((r - l) * 0.33 * size), LOW = 0.045, R = Math.max(4, Math.round((r - l) * size * LOW));
+  let best: { like: number; shift: number; row: Float32Array } | null = null, all = 0;
+  const steps: number[] = [];
+  for (const at of [0.09, 0.58]) for (let f = 0.34; f < 0.86; f += 0.04) {
+    const x0 = Math.round((l + (r - l) * at) * size), y0 = Math.round((t + (b - t) * f) * size), row = new Float32Array(w * 3), v: number[] = [];
+    let holes = 0;
+    for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { v.length = 0; for (let y = 0; y < deep; y++) { const i = (y0 + y) * size + x0 + x; if (clean[i]) v.push(atlas[i * 4 + c]); } if (!v.length) holes++; v.sort((a, z) => a - z); row[x * 3 + c] = v.length ? v[v.length >> 1] : x ? row[x * 3 + c - 3] : 0; }
+    if (holes > w * 0.1) continue;
+    all++;
+    // Folds are broader than stripes: without them, only the lines are left.
+    const flat = row.map((q, i) => { const x = Math.floor(i / 3), c = i % 3; let s = 0, n = 0; for (let k = Math.max(0, x - R); k <= Math.min(w - 1, x + R); k++) { s += row[k * 3 + c]; n++; } return q - s / n; }), light = Float32Array.from({ length: w }, (_, x) => LUM[0] * flat[x * 3] + LUM[1] * flat[x * 3 + 1] + LUM[2] * flat[x * 3 + 2]);
+    // Repeats: after the first stripe has passed, the shift at which the row looks most like itself, rather a longer one.
+    const same = (d: number) => { let s = 0, a = 0, z = 0; for (let x = 0; x + d < w; x++) { s += light[x] * light[x + d]; a += light[x] ** 2; z += light[x + d] ** 2; } return s / (Math.sqrt(a * z) || 1); };
+    let shift = 0, like = 0, top = 0, d = 3;
+    while (d < w * 0.3 && same(d) > 0) d++;
+    for (; d < w * 0.6; d++) { const k = same(d); if (k + (d / w) * 0.15 > top) { top = k + (d / w) * 0.15; like = k; shift = d; } }
+    if (!shift || like < 0.6 || light.reduce((s, q) => s + q * q, 0) / w < 6) continue;
+    steps.push(shift);
+    // Letters among the stripes do not come back, so the most even row is one without them.
+    if (!best || like > best.like) best = { like, shift, row: flat.slice(0, shift * 3) };
+  }
+  // Flowers and letters look like themselves here and there, but at another distance each time.
+  return best && steps.filter((d) => Math.abs(d - best.shift) <= 1 + best.shift * 0.06).length >= Math.max(3, all * 0.35) ? best.row : null;
 }
 
 /** The slope of the light across the panel: a smooth surface through log brightness, returned as a factor per place. 1 where nothing is known. */
@@ -122,7 +151,7 @@ export function lightSlope(atlas: Uint8ClampedArray, clean: Uint8Array, size: nu
   return (u, v) => { const g = f(Math.min(r, Math.max(l, u)), Math.min(b, Math.max(t, v))); return Math.exp(-share * (g.reduce((s, x, i) => s + x * w[i], 0) - mean)); };
 }
 
-export interface Atlas { data: Uint8ClampedArray; size: number; base: string; seen: { front: boolean; back: boolean; sleeves: boolean } }
+export interface Atlas { data: Uint8ClampedArray; size: number; base: string; /** The ribbed band of a round neck has no place in the picture: its colour, read from the photo where the neck begins. */ neck: string; seen: { front: boolean; back: boolean; sleeves: boolean } }
 /** plain: one colour with its threads. repeat: stripes, checks and the like go on over unseen sides. once: tie-dye or a picture over everything, whose colours go on softly, without its drawing. */
 export type ClothKind = "plain" | "repeat" | "once";
 export function paintAtlas(t: PhotoTemplate, sources: Partial<Record<"front" | "back", Source>>, size: number, kind: ClothKind): Atlas {
@@ -146,10 +175,14 @@ export function paintAtlas(t: PhotoTemplate, sources: Partial<Record<"front" | "
     }
     if (body && kind === "plain") { const f = lightSlope(data, clean, size, island.box, 0.6); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on[y * w + x]) { const i = (y + y0) * size + x + x0, k = f((x + x0) / size, (y + y0) / size); for (let c = 0; c < 3; c++) data[i * 4 + c] *= k; } }
   }
+  if (kind === "plain") { if (t.islands.collar) cleanPatches(data, done, size, t.islands.collar, 0.11, []); const own = t.islands.front && seen.front ? palette(data, done, size, t.islands.front.box) : []; if (own.length) for (const n of ["sleeveL", "sleeveR"]) if (t.islands[n]) cleanPatches(data, done, size, t.islands[n], 0.025, own); }
   const side = seen.front ? "front" : "back", from = t.islands[side] ? side : `${side}L`;
   if (kind === "plain" && striped(data, clean, size, t.islands[from].box)) return paintAtlas(t, sources, size, "repeat");
+  const lines = kind === "repeat" && t.islands[side] ? striped(data, clean, size, t.islands[from].box) : "both", row = lines === "up" || lines === null ? stripeRow(data, clean, size, t.islands[from].box) : null;
+  if (row) straightSleeves(t, data, done, size);
   const cloth = sampleCloth(data, clean, size, t.islands[from].box, kind === "repeat"), soft = kind === "once" && t.islands[side] ? softPanel(data, size, t.islands[from].box) : null;
   const across = new Map([...(sources.front?.panels ?? []), ...(sources.back?.panels ?? [])].flatMap((p) => (p.across ? [[p.island, p.across] as const] : [])));
+  const striping = (x: number, c: number) => cloth.mean[c] + (row ? row[((Math.round(x) % (row.length / 3)) + row.length / 3) % (row.length / 3) * 3 + c] : 0);
   for (const [name, island] of Object.entries(t.islands)) {
     const { x0, y0, w, h, on } = raster(island.outline, size, BLEED), other = across.get(name), [l, top, r, b] = island.box, softSleeve = soft && other ? softPanel(data, size, island.box) : null;
     // The leg on the other side keeps the wash and the shades of this one, without its seams and pockets.
@@ -165,6 +198,7 @@ export function paintAtlas(t: PhotoTemplate, sources: Partial<Record<"front" | "
         else { const m = (Math.min(size - 1, Math.floor(mv * size)) * size + Math.min(size - 1, Math.floor(mu * size))) * 4; for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + data[m + c] * (1 - k); }
         done[i] = 255; continue;
       }
+      if (row) { for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + striping(name === "collar" ? y : x, c) * (1 - k); done[i] = 255; continue; }
       const q = softSleeve && other ? softSleeve(...inBox(other(u, v), island.box)) : soft ? soft((r - u) / (r - l), (v - top) / (b - top)) : null;
       if (other && kind === "repeat") { const [mu, mv] = other(u, v), m = (Math.min(size - 1, Math.max(0, Math.floor(mv * size))) * size + Math.min(size - 1, Math.max(0, Math.floor(mu * size)))) * 4; if (data[m + 3] === 255) { for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + data[m + c] * (1 - k); done[i] = 255; continue; } }
       for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + (q ? q[c] : name === "collar" ? clothAt(cloth, y, x, c) : clothAt(cloth, x, y, c)) * (1 - k);
@@ -172,7 +206,47 @@ export function paintAtlas(t: PhotoTemplate, sources: Partial<Record<"front" | "
     }
   }
   for (let i = 0; i < done.length; i++) { if (!done[i]) for (let c = 0; c < 3; c++) data[i * 4 + c] = cloth.mean[c]; data[i * 4 + 3] = 255; }
-  return { data, size, base: `#${cloth.mean.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`, seen };
+  const hex = (m: number[]) => `#${m.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+  return { data, size, base: hex(cloth.mean), neck: hex(neckBand(data, t.islands.front, size) ?? cloth.mean), seen };
+}
+function neckBand(data: Uint8ClampedArray, front: Island | undefined, size: number): number[] | null {
+  const c = front?.marks.neckC, l = front?.marks.neckL, r = front?.marks.neckR;
+  if (!c || !l || !r) return null;
+  const half = (r[0] - l[0]) / 2, got: number[][] = [[], [], []];
+  for (let y = 0.003; y < 0.011; y += 1 / size) for (let x = -0.45; x <= 0.45; x += 0.02) { const i = (Math.round((c[1] + y - x * x * (c[1] - (l[1] + r[1]) / 2)) * size) * size + Math.round((c[0] + x * half) * size)) * 4; for (let q = 0; q < 3; q++) got[q].push(data[i + q]); }
+  return got.map((v) => v.sort((a, b) => a - b)[v.length >> 1]);
+}
+/** Sleeves of striped cloth: a photographed sleeve bends and folds, and its lines with it. They are taken out, but for the cuffs, to be filled with straight ones. A sleeve in quite another colour stays as it is. */
+function straightSleeves(t: PhotoTemplate, data: Uint8ClampedArray, done: Uint8Array, size: number): void {
+  const mean = ([l, a, r, b]: Island["box"]) => { const m = [0, 0, 0]; let n = 0; for (let y = Math.round(a * size); y < b * size; y += 3) for (let x = Math.round(l * size); x < r * size; x += 3) { const i = y * size + x; if (done[i] === 255) { n++; for (let c = 0; c < 3; c++) m[c] += data[i * 4 + c]; } } return m.map((v) => v / (n || 1)); }, front = mean((t.islands.front ?? t.islands.back).box), light = (m: number[]) => m[0] + m[1] + m[2] + 1;
+  for (const name of ["sleeveL", "sleeveR"]) {
+    const s = t.islands[name];
+    if (!s) continue;
+    const m = mean(s.box), k = light(front) / light(m);
+    if (k > 1.9 || k < 0.6 || Math.hypot(...m.map((v, c) => v * k - front[c])) > 40) continue;
+    const { x0, y0, w, h, on } = raster(s.outline, size, BLEED), cuff = t.islands.collar ? s.marks.crown[1] + (s.marks.cuffTop[1] - s.marks.crown[1]) * 0.9 : 2;
+    for (let y = 0; y < h; y++) if ((y + y0) / size < cuff) for (let x = 0; x < w; x++) if (on[y * w + x]) done[(y + y0) * size + x + x0] = 0;
+  }
+}
+/** What shows in or beside the neck opening, such as the backdrop, a label or the lining, comes along with the leaves of the collar. Patches that are clearly unlike the rest of the collar and broad are taken out, to be filled with cloth. Stripes and piping are narrow, and a collar of two halves in other colours has no odd patch. The same for backdrop between arm and body on the sleeves, where colours of the front may stay. */
+function cleanPatches(data: Uint8ClampedArray, done: Uint8Array, size: number, { outline, box }: Island, /** half of the least width, in heights of the part */ broad: number, /** colours that belong to the garment */ own: number[][]): void {
+  const { x0, y0, w, h, on } = raster(outline, size, BLEED), at = (i: number) => ((Math.floor(i / w) + y0) * size + (i % w) + x0) * 4, seen: number[] = [];
+  for (let i = 0; i < on.length; i++) if (on[i] && done[at(i) / 4] === 255) seen.push(i);
+  if (seen.length < 200) return;
+  const mid = [0, 1, 2].map((c) => { const v = seen.map((i) => data[at(i) + c]).sort((a, b) => a - b); return v[v.length >> 1]; }), odd = new Uint8Array(w * h), r = Math.max(2, Math.round((box[3] - box[1]) * size * broad));
+  let n = 0;
+  for (const i of seen) { const o = at(i); if (Math.hypot(data[o] - mid[0], data[o + 1] - mid[1], data[o + 2] - mid[2]) > 75 && own.every((m) => Math.hypot(data[o] - m[0], data[o + 1] - m[1], data[o + 2] - m[2]) > 42)) { odd[i] = 1; n++; } }
+  if (!n || n > seen.length * 0.4) return;
+  // Only where a square of that size fits in, then a little beyond, for the soft edge.
+  const spread = (src: Uint8Array, keep: 0 | 1, k: number) => { const out = src.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (src[y * w + x] !== keep) continue; for (let q = Math.max(0, y - k); q <= Math.min(h - 1, y + k); q++) for (let p = Math.max(0, x - k); p <= Math.min(w - 1, x + k); p++) out[q * w + p] = keep; } return out; };
+  const gone = spread(spread(odd, 0, r), 1, r + Math.max(3, r >> 1));
+  for (const i of seen) if (gone[i]) done[at(i) / 4] = 0;
+}
+/** Colours that make up at least a hundredth of a panel. */
+function palette(data: Uint8ClampedArray, done: Uint8Array, size: number, [l, t, r, b]: Island["box"]): number[][] {
+  const bins = new Map<number, number[]>(); let n = 0;
+  for (let y = Math.round(t * size); y < b * size; y += 3) for (let x = Math.round(l * size); x < r * size; x += 3) { const i = y * size + x; if (done[i] !== 255) continue; const k = (data[i * 4] >> 5) * 64 + (data[i * 4 + 1] >> 5) * 8 + (data[i * 4 + 2] >> 5), v = bins.get(k) ?? [0, 0, 0, 0]; for (let c = 0; c < 3; c++) v[c] += data[i * 4 + c]; v[3]++; n++; bins.set(k, v); }
+  return [...bins.values()].filter((v) => v[3] > n * 0.01).map((v) => [v[0] / v[3], v[1] / v[3], v[2] / v[3]]);
 }
 const inBox = ([u, v]: Point, [l, t, r, b]: Island["box"]): Point => [(u - l) / (r - l), (v - t) / (b - t)];
 /** A panel's colours at about 26 by 26 spots: shades and blocks stay, letters and drawings do not. */

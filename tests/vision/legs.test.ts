@@ -53,6 +53,10 @@ describe("trousers in the cut of the photo", () => {
     for (const k of ["knee", "hem"] as const) expect(slim.worn.sizes[k] / wide.worn.sizes[k], k).toBeCloseTo(slim.seen.sizes[k] / wide.seen.sizes[k], 0.7);
     expect(straight.worn.sizes.hem).toBeGreaterThan(slim.worn.sizes.hem * 1.2); expect(straight.worn.sizes.hem).toBeLessThan(wide.worn.sizes.hem / 1.2);
   });
+  it("a baggy pair gets the baggy cut, wide hips and all, and hangs with its legs apart", async () => {
+    const baggy = drawn([[0, 0], [0.165, 0], [0.2, 0.15], [0.225, 0.3], [0.262, 0.6], [0.285, 0.92], [0.27, 1], [0.045, 1], [0.03, 0.6], [0, 0.31]]), seen = read(baggy), w = shapeLegs(BASES["base-trousers"], seen.sizes, seen.closed), hung = read(await silhouette("base-trousers", { ...w, hang: 1 }));
+    expect(w.leg_baggy).toBeGreaterThan(0.3); expect(w.leg_slim).toBeUndefined(); expect(hung.closed).toBe(false); expect(hung.sizes.knee / seen.sizes.knee).toBeGreaterThan(0.85); expect(hung.sizes.knee / seen.sizes.knee).toBeLessThan(1.15);
+  });
   it("shorts are shorts, and cropped legs are cropped", async () => {
     expect((await wear(await silhouette("base-shorts", {}))).base.id).toBe("base-shorts");
     const c = await wear(await silhouette("base-trousers", { len_short: 1 })); expect(c.base.id).toBe("base-trousers"); expect(c.weights.len_short).toBeGreaterThan(0.4);

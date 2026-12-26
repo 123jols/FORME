@@ -60,8 +60,8 @@ dC = B - calm(C)                                                 # what the mann
 F = form(calm(Fraw))
 # One broad curve across the chest, fuller below than above and joined over the middle. Its size is the bust measure; it has no other feature.
 bx, by = np.abs(F[:, 0]), F[:, 1] - ap[1] - .004
-mound = (np.exp(-((bx - .068) / .060) ** 2) + np.exp(-((bx + .068) / .060) ** 2)) * np.exp(-np.where(by > 0, by / .090, by / .074) ** 2) * step(F[:, 2], -.03, .11) * trunkw
-mound = soft(mound, 10); BUST = np.c_[.10 * mound * np.sign(x) * np.minimum(1, bx / .05), -.10 * mound, mound]
+mound = (np.exp(-((bx - .068) / .060) ** 2) + np.exp(-((bx + .068) / .060) ** 2)) * np.exp(-np.where(by > 0, by / .110, by / .098) ** 2) * step(F[:, 2], -.03, .11) * trunkw
+mound = soft(mound, 24); BUST = np.c_[.10 * mound * np.sign(x) * np.minimum(1, bx / .05), -.10 * mound, mound]
 F = F + .015 * BUST
 X = oldF + own * (F - oldF); dj = JF - oldJ; jo = np.array([1. if .12 < J0[i, 1] < 1.44 or 'hand' in n or '_0' in n and 'neck' not in n else 0. for i, n in enumerate(names)]); dj *= jo[:, None]
 # The mesh is very dense at two spots of the chest, and anything worked out along the mesh puckers there. So the chest is evened out in space instead:

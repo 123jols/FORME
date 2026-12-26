@@ -144,6 +144,39 @@ export function deform(s: GarmentShape, weights: Readonly<Record<string, number>
   }
 }
 
+/** Points this far apart still move alike. Metres. */
+const EVEN = 0.05;
+/**
+ * Hard goods have a shape of their own: a sole, a strap or a buckle must not repeat every dent of the skin it is bound to.
+ * Replaces each displacement by the mean of those around it. `places` are the vertices before they move, 9 where nothing is.
+ */
+export function evenly(places: Float32Array, moved: Float32Array): void {
+  const cell = EVEN / 2, cells = new Map<number, number[]>(), at = (x: number) => Math.floor(x / cell) + 512, key = (x: number, y: number, z: number) => (x * 1024 + y) * 1024 + z;
+  for (let q = 0; q < places.length; q += 3) {
+    if (places[q] > 5) continue;
+    const k = key(at(places[q]), at(places[q + 1]), at(places[q + 2]));
+    let c = cells.get(k);
+    if (!c) cells.set(k, c = [0, 0, 0, 0, 0, 0, 0]);
+    for (let i = 0; i < 3; i++) { c[i] += places[q + i]; c[i + 3] += moved[q + i]; }
+    c[6]++;
+  }
+  for (const c of cells.values()) for (let i = 0; i < 6; i++) c[i] /= c[6];
+  for (let q = 0; q < places.length; q += 3) {
+    if (places[q] > 5) continue;
+    const x = places[q], y = places[q + 1], z = places[q + 2], cx = at(x), cy = at(y), cz = at(z);
+    let sum = 0, mx = 0, my = 0, mz = 0;
+    for (let a = cx - 2; a <= cx + 2; a++) for (let b = cy - 2; b <= cy + 2; b++) for (let d = cz - 2; d <= cz + 2; d++) {
+      const c = cells.get(key(a, b, d));
+      if (!c) continue;
+      const near = 1 - ((c[0] - x) ** 2 + (c[1] - y) ** 2 + (c[2] - z) ** 2) / (EVEN * EVEN);
+      if (near <= 0) continue;
+      const w = near * near * c[6];
+      sum += w; mx += w * c[3]; my += w * c[4]; mz += w * c[5];
+    }
+    if (sum > 0) { moved[q] = mx / sum; moved[q + 1] = my / sum; moved[q + 2] = mz / sum; }
+  }
+}
+
 /** Area weighted normals, summed over welded vertices so UV seams stay invisible. */
 export function weldedNormals(pos: Float32Array, index: ArrayLike<number>, weld: ArrayLike<number>, scratch: Float32Array, out: Float32Array): void {
   scratch.fill(0);

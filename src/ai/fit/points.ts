@@ -21,11 +21,36 @@ export function findPoints(alpha: Uint8ClampedArray, w: number, h: number, sleev
   const small = resample({ data: rgba, width: W, height: H }, sw, sh).data, p = poseTop(Uint8Array.from({ length: sw * sh }, (_, i) => (small[i * 4] > 127 ? 1 : 0)), sw, sh, sleeves);
   if (!p) return null;
   const at = Object.fromEntries(Object.entries(p.points).map(([n, [x, y]]) => [n, [(x / sw) * W, (y / sh) * H] as Point])), marks = snap(at, o, W, H, p.pose.L.length + p.pose.R.length < p.pose.half * 0.5);
+  trunkOf(marks, mask.data, W, H);
   if (hood) belowHood(marks, o);
   const unit: Marks = Object.fromEntries(Object.entries(marks).map(([n, [x, y]]) => [n, [Math.min(1, Math.max(0, x / W)), Math.min(1, Math.max(0, y / H))] as Point]));
   return { marks: unit, outline, agree: p.agree, collar: rise(unit, outline, w / h), aspect: w / h };
 }
 
+/** Under a sleeve that lies over it, the side of the trunk is only a guess of the paper garment, mostly too far in. Further down it often shows: beside a gap with the sleeve behind it, or below the end of a sleeve. There the points are moved out onto it. */
+function trunkOf(m: Marks, on: ArrayLike<number>, w: number, h: number): void {
+  const y0 = (m.armpitL[1] + m.armpitR[1]) / 2, y1 = (m.hemL[1] + m.hemR[1]) / 2, pit = m.armpitR[0] - m.armpitL[0], cx = Math.round((m.armpitL[0] + m.armpitR[0] + m.hemL[0] + m.hemR[0]) / 4), seen = { L: [] as number[], R: [] as number[] };
+  for (let y = Math.max(0, Math.round(y0 + (y1 - y0) * 0.08)); y < Math.min(h, y0 + (y1 - y0) * 0.92); y++) {
+    if (!on[y * w + cx]) continue;
+    for (const [s, step] of [["L", -1], ["R", 1]] as const) {
+      const end = Math.max(m[`cuffTop${s}`]?.[1] ?? -1, m[`cuffUnder${s}`]?.[1] ?? -1);
+      let x = cx;
+      while (x > 0 && x < w - 1 && on[y * w + x + step]) x += step;
+      if (x < 2 || x > w - 3) continue;
+      let sleeve = end >= 0 && y > end + pit * 0.03;
+      for (let q = x + step * 3, n = 0; !sleeve && q >= 0 && q < w; q += step) { n = on[y * w + q] ? n + 1 : 0; sleeve = n > pit * 0.07; }
+      if (sleeve) seen[s].push(x);
+    }
+  }
+  for (const [s, out] of [["L", -1], ["R", 1]] as const) {
+    if (seen[s].length < Math.max(4, (y1 - y0) * 0.08)) continue;
+    const v = seen[s].sort((a, b) => a - b), x = v[v.length >> 1], more = (x - m[`armpit${s}`][0]) * out;
+    if (more < pit * 0.02 || more > pit * 0.25) continue;
+    m[`armpit${s}`] = [x, m[`armpit${s}`][1]];
+    if ((x - m[`hem${s}`][0]) * out > pit * 0.04) m[`hem${s}`] = [x - out * pit * 0.02, m[`hem${s}`][1]];
+  }
+  m.hemC = [(m.hemL[0] + m.hemR[0]) / 2, m.hemC[1]];
+}
 /** A hood stands or lies above the shoulders and looks like a very wide collar. The garment begins where it joins them: at the hollow between hood and shoulder. */
 function belowHood(m: Marks, o: Outline): void {
   const half = distance(m.armpitL, m.armpitR) / 2, cx = (m.armpitL[0] + m.armpitR[0]) / 2, loop = spread([...o.loop, o.loop[0]], 601).slice(0, -1), n = loop.length, arm = Math.max(3, Math.round((half * 0.2) / (distance(loop[1], loop[0]) || 1)));

@@ -52,5 +52,11 @@ describe("suggestions", () => {
   const says = (table: Partial<Record<Group, [string, number][]>>) => (g: Group): Guess[] => [...(table[g] ?? []).map(([id, score]) => ({ id, score })), { id: "none", score: 0 }];
   it("leaves unsure details out", () => { const t = describeTags(says({ KINDS: [["sweatshirt", 0.9]], NECKLINES: [["crew", 0.5]], PATTERNS: [["stripes", 0.4]] })); expect(t.kind?.id).toBe("sweatshirt"); expect(t.neckline).toBeUndefined(); expect(t.pattern).toBeUndefined(); });
   it("lets the collar decide between a tee and a polo", () => { const t = describeTags(says({ KINDS: [["tee", 0.56], ["polo", 0.34]], NECKLINES: [["collar", 0.98]] })); expect(t.kind?.id).toBe("polo"); expect(t.sure).toBe(false); });
+  it("lets the details decide between a wide shirt and a light jacket", () => {
+    const whole = says({ KINDS: [["bomber", 0.5], ["shirt", 0.2]] }), cut = (kind: string, neck: string) => says({ KINDS: [[kind, 0.5]], NECKLINES: [[neck, 0.97]] });
+    expect(describeTags(cut("shirt", "collar"), whole).kind?.id).toBe("shirt"); expect(describeTags(cut("shirt", "collar"), whole).sure).toBe(false);
+    expect(describeTags(cut("shirt", "hood"), whole).kind?.id).toBe("bomber"); expect(describeTags(cut("bomber", "collar"), whole).kind?.id).toBe("bomber");
+    expect(describeTags(cut("shirt", "collar"), says({ KINDS: [["bomber", 0.95]] })).kind?.id).toBe("bomber");
+  });
   it("claims nothing when it sees no clothes", () => { expect(describeTags(says({ KINDS: [["none", 0.9]] })).kind).toBeNull(); });
 });

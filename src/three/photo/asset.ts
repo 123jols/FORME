@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture, type MeshPhysicalMaterial } from "three";
-import { baseUrl, bakeMorphs } from "@/ai/fit/bases";
+import { baseUrl, bakeMorphs, railWeights } from "@/ai/fit/bases";
 import { readOnBase, type OnBase } from "@/ai/fit/on-base";
 import { readWearable, type Wearable } from "@/ai/fit/wearable";
 import type { ClosetItem, FabricId, FitId } from "@/contracts";
@@ -71,13 +71,14 @@ export async function readPhoto(url: string, bodyVerts: number): Promise<Garment
 /** The base shape with the photo's proportions and its cloth. Vertex data are shared with the base, which is kept for as long as this is in use. */
 async function dressBase(r: OnBase, bodyVerts: number): Promise<GarmentAsset> {
   const url = baseUrl(r.base.id), base = await acquireGarment(url, bodyVerts).catch((e: unknown) => { releaseGarment(url); throw e; }), atlas = await atlasOf(r.atlas).catch((e: unknown) => { releaseGarment(url); throw e; });
+  const weights = r.top ? railWeights(base.parts.map((p) => p.shape), r.top) : r.weights;
   const parts = base.parts.map((p, i): GarmentPart => {
-    const source = new BufferGeometry(), { places, morphs } = bakeMorphs(p.shape.base, p.shape.morphs, r.weights);
+    const source = new BufferGeometry(), { places, morphs } = bakeMorphs(p.shape.base, p.shape.morphs, weights);
     for (const n of ["uv", "uv1", "color", "skinIndex", "skinWeight"]) if (p.source.hasAttribute(n)) source.setAttribute(n, p.source.getAttribute(n));
     source.setAttribute("position", new BufferAttribute(places, 3));
     source.userData.photo = { atlas } satisfies MadeLook;
     if (i === 0) source.addEventListener("dispose", () => { atlas.dispose(); (atlas.image as ImageBitmap).close(); releaseGarment(url); });
-    return { ...p, source, look: { hex: r.hex }, shape: { ...p.shape, base: places, morphs } };
+    return { ...p, source, look: { hex: p.slot === "rib" ? r.neck : r.hex }, shape: { ...p.shape, base: places, morphs } };
   });
   return { ...base, parts };
 }

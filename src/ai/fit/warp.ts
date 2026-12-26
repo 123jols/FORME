@@ -29,8 +29,8 @@ function plane(p: Pair, aspect: number): PanelMap["map"] {
   const f = spline(p.from, p.to.map(([x, y]) => [x * aspect, y] as Point));
   return (u, v) => { const [x, y] = f(u, v); return [x / aspect, y]; };
 }
-/** The 3D shirt has a collar of its own over the front, never cut exactly like the one in the photo. Cloth under the photo's collar is read from just below it instead, so no second collar is printed on the chest. Little of it is read twice, or a print close to the collar would show up a second time. Lengths in widths of the neck. */
-const LEAF = { deep: 0.58, in: 0.1, full: 0.2, out: 0.54, edge: 0.68, squeeze: 0.1 };
+/** The 3D shirt has a collar of its own over the front, never cut exactly like the one in the photo. Cloth under the photo's collar is read from just below it instead, so no second collar is printed on the chest. It is deepest at its points and runs up to the shoulder from there. Little of it is read twice, or a print close to the collar would show up a second time. Lengths in widths of the neck. */
+const LEAF = { deep: 0.58, in: 0.1, full: 0.2, out: 0.36, edge: 0.68, squeeze: 0.1 };
 function underCollar(map: PanelMap["map"], m: Marks, aspect: number): PanelMap["map"] {
   const cx = (m.neckL[0] + m.neckR[0]) / 2, top = (m.neckL[1] + m.neckR[1]) / 2, wide = Math.hypot((m.neckR[0] - m.neckL[0]) * aspect, m.neckR[1] - m.neckL[1]);
   return (u, v) => {

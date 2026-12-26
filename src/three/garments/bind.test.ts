@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCloth, clearOfBody, clothDisplacement, coveredAbove, deform, joinNormals, push, seamsOf, unpackBits, visibleIndex, weldedNormals, type GarmentShape } from "./bind";
+import { buildCloth, clearOfBody, evenly, clothDisplacement, coveredAbove, deform, joinNormals, push, seamsOf, unpackBits, visibleIndex, weldedNormals, type GarmentShape } from "./bind";
 
 /** Two triangles forming a unit square, split into six vertices along the diagonal. */
 const square = (): GarmentShape => ({
@@ -110,5 +110,24 @@ describe("clearOfBody", () => {
     const { hit, moved } = worn(0.01);
     expect(hit).toBe(false);
     expect([...moved].every((x) => x === 0)).toBe(true);
+  });
+});
+
+describe("evenly", () => {
+  const n = 60, places = Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 0 ? (i / 3) * 0.004 : 0));
+  it("takes out dents of single vertices and keeps a movement they share", () => {
+    const moved = Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 1 ? 0.02 + (i % 2 ? 0.006 : -0.006) : 0));
+    evenly(places, moved);
+    for (let v = 0; v < n; v++) expect(Math.abs(moved[v * 3 + 1] - 0.02)).toBeLessThan(0.001);
+  });
+  it("lets the two ends of a long thing move differently", () => {
+    const moved = Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 2 ? places[i - 2] * 0.1 : 0));
+    evenly(places, moved);
+    expect(moved[(n - 1) * 3 + 2] - moved[2]).toBeGreaterThan(0.018);
+  });
+  it("leaves cloth that is not there alone", () => {
+    const away = new Float32Array(6).fill(9), moved = new Float32Array(6).fill(1);
+    evenly(away, moved);
+    expect([...moved]).toEqual([1, 1, 1, 1, 1, 1]);
   });
 });
