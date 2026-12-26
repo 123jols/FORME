@@ -1,7 +1,7 @@
 /** What browser and server say to each other on POST /api/sync. Used by both sides. */
 import { z } from "zod";
-import type { FitMemory, LibraryData, Outfit, OutfitVersion, StylePreferences, WardrobeLayout, WornCombination } from "@/contracts";
-import { fabricSchema, fitSchema, hex, layoutSchema, outfitItemSchema, outfitSchema, preferencesSchema } from "@/state/schema";
+import type { FitMemory, LibraryData, OnboardingProgress, Outfit, OutfitVersion, StylePreferences, WardrobeLayout, WornCombination } from "@/contracts";
+import { fabricSchema, fitSchema, hex, layoutSchema, onboardingSchema, outfitItemSchema, outfitSchema, preferencesSchema } from "@/state/schema";
 
 export interface SyncRecords {
   looks: LibraryData["looks"]; collections: LibraryData["collections"]; closet: LibraryData["closet"]; wishlist: LibraryData["wishlist"];
@@ -16,6 +16,7 @@ export interface SyncSettings {
   /** from THE WARDROBE */ favorites: string[]; recent: WornCombination[]; memory: Record<string, FitMemory>;
   /** The furniture of My Wardrobe. Missing until the person changes it; a missing one never removes a stored one. */ layout?: WardrobeLayout;
   /** What the mannequin wears, saved as a look or not. Same rule. */ wearing?: Outfit;
+  /** Where signup stopped. Same rule, and finished stays finished. */ onboarding?: OnboardingProgress;
 }
 export interface SyncTaste { lookId: string; verdict: "liked" | "dismissed" | "cleared"; at: string; outfit?: Outfit }
 export interface SyncRequest {
@@ -47,7 +48,7 @@ export const settingsSchema: z.ZodType<SyncSettings> = z.object({
   memory: z.record(id, z.object({
     colorId: id, hex: hex.optional(), fabric: fabricSchema, fit: fitSchema, controls: z.record(z.string().max(60), z.number().min(0).max(1)), size: z.string().max(300).optional(),
   })).refine((m) => Object.keys(m).length <= 2000),
-  layout: layoutSchema.optional(), wearing: outfitSchema.optional(),
+  layout: layoutSchema.optional(), wearing: outfitSchema.optional(), onboarding: onboardingSchema.optional().catch(undefined),
 });
 export const syncRequestSchema: z.ZodType<SyncRequest> = z.object({
   cursor: z.number().int().min(0),

@@ -27,7 +27,7 @@ export async function openLocal(dir = localDir()): Promise<Driver> {
 export const migrationNames = () => readdirSync(path.join(SQL_DIR, "migrations")).filter((f) => f.endsWith(".sql")).sort();
 async function migrate(exec: (sql: string) => Promise<void>, applied: () => Promise<{ name: string; hash: string }[]>): Promise<void> {
   const done = new Map((await applied()).map((r) => [r.name, r.hash]));
-  const files = ["local/bootstrap.sql", ...migrationNames().map((f) => `migrations/${f}`)];
+  const files = ["local/bootstrap.sql", "local/accounts.sql", ...migrationNames().map((f) => `migrations/${f}`)];
   for (const name of files) {
     const sql = readFileSync(path.join(SQL_DIR, name), "utf8").replaceAll("\r\n", "\n"), hash = createHash("sha256").update(sql).digest("hex");
     if (done.get(name) === hash) continue;

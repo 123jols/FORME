@@ -3,7 +3,8 @@ import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@s
 import { createClient } from "@supabase/supabase-js";
 import { supabaseConfig } from "../config";
 import { HttpError, unavailable } from "../security";
-import type { AuthAdapter, SessionUser } from "./types";
+import { hasTicket } from "./ticket";
+import type { AuthAdapter, SessionUser, SignInService } from "./types";
 
 const outage = () => unavailable("The account service is not reachable. Please try again.");
 const noSession = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
@@ -21,14 +22,16 @@ function open(request: Request) {
   return { client, cookies: () => [...jar.values()] };
 }
 const person = (u: { id: string; email?: string } | null): SessionUser | null => (u ? { id: u.id, email: u.email ?? "" } : null);
-const RECOVERY_SECONDS = 15 * 60;
-/** Mail links are the only one-time codes this app uses, and the confirmation link never opens a session, so a fresh one means recovery. */
-function recovering(amr: unknown): boolean {
+const FRESH_SECONDS = 15 * 60;
+/** The token says how and when the person signed in. */
+function lately(amr: unknown, methods: string[]): boolean {
   return Array.isArray(amr) && amr.some((e: unknown) => {
     const { method, timestamp } = (typeof e === "object" && e ? e : {}) as { method?: unknown; timestamp?: unknown };
-    return (method === "recovery" || method === "otp") && typeof timestamp === "number" && Date.now() / 1000 - timestamp < RECOVERY_SECONDS;
+    return typeof method === "string" && methods.includes(method) && typeof timestamp === "number" && Date.now() / 1000 - timestamp < FRESH_SECONDS;
   });
 }
+const SERVICES: SignInService[] = ["google", "apple"];
+let known: { until: number; list: SignInService[] } | null = null;
 const confirmUrl = () => `${supabaseConfig()!.origin}/api/auth/confirm`;
 
 export const supabaseAuth: AuthAdapter = {
@@ -36,11 +39,15 @@ export const supabaseAuth: AuthAdapter = {
     const { client, cookies } = open(request);
     const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: confirmUrl() } });
     if (error) {
-      if (error.code === "user_already_exists") throw new HttpError(409, "email_taken", "There is already an account with this email. Sign in instead.");
+      if (error.code === "user_already_exists" || error.code === "email_exists") return { user: null, cookies: [], needsConfirmation: true };
       if (error.code === "weak_password") throw new HttpError(400, "weak_password", "That password is too easy to guess.");
       throw outage();
     }
-    return data.session ? { user: person(data.user), cookies: cookies() } : { user: null, cookies: cookies(), needsConfirmation: true };
+    return data.session ? { user: person(data.user), cookies: cookies() } : { user: null, cookies: cookies(), needsConfirmation: true, ...(data.user ? { madeId: data.user.id } : {}) };
+  },
+  async resend(request, email) {
+    const { error } = await open(request).client.auth.resend({ type: "signup", email, options: { emailRedirectTo: confirmUrl() } });
+    if (error && (error.status ?? 500) >= 500) throw outage();
   },
   async signIn(request, email, password) {
     const { client, cookies } = open(request);
@@ -60,7 +67,7 @@ export const supabaseAuth: AuthAdapter = {
     // Checks the signature of the token and refreshes it when it has run out.
     const { data } = await client.auth.getClaims();
     const claims = data?.claims;
-    return { user: claims ? { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "", ...(recovering(claims.amr) ? { recovering: true } : {}) } : null, cookies: cookies() };
+    return { user: claims ? { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "", ...(lately(claims.amr, ["recovery", "otp"]) && hasTicket(request, "recovery", claims.sub) ? { recovering: true } : {}), ...(lately(claims.amr, ["oauth"]) ? { fresh: true } : {}) } : null, cookies: cookies() };
   },
   async checkPassword(user, password) {
     const c = supabaseConfig()!, client = createClient(c.url, c.publishableKey, noSession);
@@ -81,13 +88,36 @@ export const supabaseAuth: AuthAdapter = {
     await client.auth.resetPasswordForEmail(email, { redirectTo: confirmUrl() });
     return cookies();
   },
-  async confirm(request, tokenHash, type) {
+  async confirm(request, tokenHash, type, here) {
     const { client, cookies } = open(request);
     const { data } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
-    if (type === "recovery") return { user: person(data.user), cookies: cookies() };
-    // Following a link must not sign anyone in: it could be somebody else's link, and this browser may hold private guest data.
+    if (type === "recovery" || (data.user?.email && here(data.user.email))) return { user: person(data.user), cookies: cookies() };
     if (data.session) await client.auth.signOut({ scope: "local" });
     return { user: person(data.user), cookies: [] };
+  },
+  async services() {
+    if (known && known.until > Date.now()) return known.list;
+    const c = supabaseConfig()!;
+    let list: SignInService[] = [];
+    // The project itself says what is switched on, so a button can never lead nowhere.
+    try {
+      const r = await fetch(`${c.url}/auth/v1/settings`, { headers: { apikey: c.publishableKey }, signal: AbortSignal.timeout(2500) });
+      const { external } = (await r.json()) as { external?: Record<string, unknown> };
+      list = SERVICES.filter((s) => external?.[s] === true);
+    } catch { /* offered again once the service answers */ }
+    known = { until: Date.now() + (list.length ? 10 : 1) * 60_000, list };
+    return list;
+  },
+  async startService(request, service) {
+    const { client, cookies } = open(request);
+    const { data } = await client.auth.signInWithOAuth({ provider: service, options: { redirectTo: `${supabaseConfig()!.origin}/api/auth/callback`, skipBrowserRedirect: true } });
+    if (!data.url) throw outage();
+    return { url: data.url, cookies: cookies() };
+  },
+  async finishService(request, code) {
+    const { client, cookies } = open(request);
+    const { data } = await client.auth.exchangeCodeForSession(code);
+    return { user: person(data.user), cookies: cookies() };
   },
   async deleteUser(user) {
     const { error } = await adminClient().auth.admin.deleteUser(user.id);

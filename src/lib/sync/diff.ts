@@ -6,6 +6,7 @@ import type { ClosetItem, FitMemory, LibraryData, Outfit, OutfitVersion, WornCom
 import { DEFAULT_LOOK } from "@/data/looks";
 import { nowIso } from "@/lib/id";
 import { stamp } from "@/lib/merge";
+import { joinOnboarding } from "@/lib/onboarding";
 import { keepShapes, picturesOf, PRODUCT, withPictures, type Pictures } from "./images";
 import { isoTime, SYNC_KINDS, type SyncKind, type SyncResponse, type SyncSettings, type SyncTaste } from "./protocol";
 
@@ -36,7 +37,7 @@ export const stable = (v: unknown): string => JSON.stringify(v, (_, x: unknown) 
 
 export const settingsOf = ({ library: l, wardrobe: w, wearing }: Snapshot): SyncSettings => ({
   preferences: l.preferences, activeProfileId: l.activeProfileId, collectionOrder: l.collections.map((c) => c.id).slice(0, 1000),
-  favorites: w.favorites.slice(0, 2000), recent: w.recent, memory: w.memory, ...(l.layout ? { layout: l.layout } : {}), ...(wearing ? { wearing } : {}),
+  favorites: w.favorites.slice(0, 2000), recent: w.recent, memory: w.memory, ...(l.layout ? { layout: l.layout } : {}), ...(wearing ? { wearing } : {}), ...(l.onboarding ? { onboarding: l.onboarding } : {}),
 });
 
 /** Earlier versions sent things without these fields, so the account lacks them. The device that has them sends such a thing once more, as an edit. */
@@ -130,6 +131,7 @@ function worn(mine: Outfit | undefined, theirs: Outfit | undefined, known: Outfi
 }
 /** Two sets of settings that both changed: keep what either side added. `known` is what both started from. */
 export function combine(mine: SyncSettings, theirs: SyncSettings, profiles: Rec[], known: SyncSettings | null = null): SyncSettings {
+  const onboarding = joinOnboarding(mine.onboarding, theirs.onboarding);
   const wearing = worn(mine.wearing, theirs.wearing, known?.wearing);
   const uniq = <T,>(a: T[], b: T[]) => [...new Set([...a, ...b])], p = mine.preferences, q = theirs.preferences;
   const resetAt = [p.resetAt, q.resetAt].filter((x) => x !== undefined).sort().at(-1);
@@ -140,13 +142,14 @@ export function combine(mine: SyncSettings, theirs: SyncSettings, profiles: Rec[
   return {
     preferences: {
       likedColors: uniq(p.likedColors, q.likedColors).slice(0, 40), avoidedColors: uniq(p.avoidedColors, q.avoidedColors).slice(0, 40), fits: uniq(p.fits, q.fits), fabrics: uniq(p.fabrics, q.fabrics),
-      occasions: uniq(p.occasions, q.occasions), notes: p.notes || q.notes, ...(resetAt ? { resetAt } : {}),
+      occasions: uniq(p.occasions, q.occasions), notes: p.notes || q.notes,
+      ...(p.styles || q.styles ? { styles: uniq(p.styles ?? [], q.styles ?? []) } : {}), ...(p.customStyles || q.customStyles ? { customStyles: uniq(p.customStyles ?? [], q.customStyles ?? []).slice(0, 20) } : {}), ...(resetAt ? { resetAt } : {}),
     },
     activeProfileId: stampOf(theirs.activeProfileId) > stampOf(mine.activeProfileId) ? theirs.activeProfileId : mine.activeProfileId,
     collectionOrder: uniq(mine.collectionOrder, theirs.collectionOrder), favorites: uniq(mine.favorites, theirs.favorites), memory: { ...theirs.memory, ...mine.memory },
     recent: [...mine.recent, ...theirs.recent].sort((a, b) => (a.at < b.at ? 1 : -1))
       .filter((c) => { const k = stable(c.items); return !seen.has(k) && !!seen.add(k); }).slice(0, RECENT),
-    ...(layout ? { layout } : {}), ...(wearing ? { wearing } : {}),
+    ...(layout ? { layout } : {}), ...(wearing ? { wearing } : {}), ...(onboarding ? { onboarding } : {}),
   };
 }
 
@@ -215,6 +218,7 @@ export function apply(s: Snapshot, shadow: Shadow, r: SyncResponse): { snapshot:
     const next = dirty ? combine(mine, r.settings, library.profiles, shadow.settings === null ? null : JSON.parse(shadow.settings) as SyncSettings) : r.settings, place = new Map(next.collectionOrder.map((id, i) => [id, i]));
     library.preferences = next.preferences;
     if (next.layout) library.layout = next.layout;
+    if (next.onboarding) library.onboarding = next.onboarding;
     if (next.activeProfileId) library.activeProfileId = next.activeProfileId;
     library.collections = [...library.collections].sort((a, b) => (place.get(a.id) ?? 1e9) - (place.get(b.id) ?? 1e9));
     wardrobe = { favorites: next.favorites, recent: next.recent, memory: next.memory };

@@ -11,9 +11,10 @@ export const GET = guard({}, async (request) => {
     if (!(e instanceof HttpError)) throw e;
     return Response.json({ available: false, reason: e.message, user: null });
   }
-  if (!signedIn) return Response.json({ available: true, mode, user: null });
+  const services = await auth().services();
+  if (!signedIn) return Response.json({ available: true, mode, services, user: null });
   const { user, cookies } = await auth().current(request), headers = new Headers();
   for (const c of cookies) headers.append("Set-Cookie", c);
-  const [row] = user ? await withUser(user.id, (q) => q<{ moderator: boolean }>("select app_private.is_moderator() as moderator")) : [];
-  return Response.json({ available: true, mode, user: user && { ...user, moderator: row?.moderator ?? false } }, { headers });
+  const [row] = user ? await withUser(user.id, (q) => q<{ moderator: boolean; name: string }>("select app_private.is_moderator() as moderator, display_name as name from public.profiles where user_id = auth.uid()")) : [];
+  return Response.json({ available: true, mode, services, user: user && { ...user, name: row?.name ?? "", moderator: row?.moderator ?? false } }, { headers });
 });

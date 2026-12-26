@@ -4,8 +4,9 @@ import { createStore, get, set as put } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClosetItem, GarmentDef } from "@/contracts";
 import { makeItem } from "@/lib/outfit";
-import { correctCategory, putOn, rackCategoryOf, rackPieces } from "@/lib/rack";
+import { correctCategory, putOn, rackCategoryOf, rackMenu, rackPieces } from "@/lib/rack";
 import { styleMe } from "@/lib/style-me";
+import { closetItemSchema } from "@/state/schema";
 import { byId as base, own as ownBase } from "./fixtures";
 
 const byId: Record<string, GarmentDef> = {
@@ -19,7 +20,7 @@ describe("rack rules", () => {
   it("knows the category from slot and words, and lets the user correct it", () => {
     const cases: [ReturnType<typeof thing>, string][] = [
       [thing("top", "T-shirt"), "shirts"], [thing("top", "zip hoodie"), "hoodies"], [thing("top", "slip dress"), "dresses"], [thing("top", "shirt dress"), "shirts"], [thing("top", "thing"), "shirts"],
-      [thing("bottom", "denim shorts"), "shorts"], [thing("bottom", "cargo pants"), "pants"], [thing("bottom", "pleated skirt"), "dresses"], [thing("bottom", "", { name: "Black shorts" }), "shorts"],
+      [thing("bottom", "denim shorts"), "shorts"], [thing("bottom", "cargo pants"), "pants"], [thing("bottom", "pleated skirt"), "skirts"], [thing("bottom", "wide-leg denim"), "jeans"], [thing("bottom", "denim cargo pants"), "pants"], [thing("top", "satin blouse"), "blouses"], [thing("accessory", "crossbody bag"), "bags"], [thing("accessory", "wallet"), "accessories"], [thing("bottom", "", { name: "Black shorts" }), "shorts"],
       [thing("outerwear", "denim jacket"), "jackets"], [thing("outerwear", "zip hoodie"), "hoodies"], [thing("shoes", "sneakers"), "shoes"], [thing("accessory", "cap"), "accessories"],
     ];
     for (const [c, want] of cases.filter(([c]) => c.type !== "shirt dress")) expect(rackCategoryOf(c), c.type).toBe(want);
@@ -27,6 +28,19 @@ describe("rack rules", () => {
     expect(fixed).toMatchObject({ rackCategory: "pants", slot: "bottom", type: "trousers", category: "T-shirt", garmentId: undefined });
     expect(rackCategoryOf(fixed)).toBe("pants");
     expect({ ...c, ...correctCategory(c, "hoodies", byId) }).toMatchObject({ slot: "top", garmentId: "tee" });
+  });
+
+  it("shows the eight main categories, others only when they hang there, and jeans under Pants too", () => {
+    const names = (closet: ClosetItem[], open?: Parameters<typeof rackMenu>[1]) => rackMenu(closet, open).map((c) => c.id), eight = ["shirts", "pants", "hoodies", "jackets", "shorts", "shoes", "accessories", "favorites"];
+    const jeans = own("j", "jeans"), trousers = own("t", "trousers"), blouse = own("b", "tee", { type: "blouse" });
+    expect(names([])).toEqual(eight); expect(names([jeans])).toEqual(eight); expect(names([jeans, trousers])).toEqual(["shirts", "pants", "jeans", ...eight.slice(2)]);
+    expect(names([own("d", "dress"), blouse, own("g", "watch", { type: "tote bag" }), own("k", "jeans", { type: "midi skirt" })])).toEqual(["shirts", "blouses", "pants", "hoodies", "jackets", "shorts", "skirts", "dresses", "shoes", "bags", "accessories", "favorites"]);
+    expect(names([{ ...blouse, status: "returned" }])).toEqual(eight); expect(names([], "dresses")).toContain("dresses");
+    expect(rackPieces("pants", [jeans, trousers], [], byId).map((p) => p.id)).toEqual(["j", "t"]); expect(rackPieces("jeans", [jeans, trousers], [], byId).map((p) => p.id)).toEqual(["j"]);
+    // Corrections win, also the ones saved before these categories existed, and "Pants" does not rename a pair of jeans.
+    for (const rackCategory of ["pants", "dresses", "accessories"] as const) expect(rackCategoryOf(closetItemSchema.parse({ ...jeans, rackCategory }))).toBe(rackCategory);
+    expect({ ...jeans, ...correctCategory(jeans, "pants", byId) }).toMatchObject({ type: jeans.type, rackCategory: "pants" }); expect(rackPieces("jeans", [{ ...jeans, rackCategory: "pants" }], [], byId)).toEqual([]);
+    expect(correctCategory(own("t", "tee"), "bags", byId)).toMatchObject({ slot: "accessory", type: "bag" });
   });
 
   it("lists the user's things, marked, and never the catalogue unless asked", () => {
@@ -133,6 +147,13 @@ describe("rack store", () => {
     const s = await open(), r = s.rack(), put = (c: "shirts" | "pants" | "dresses", id: string) => { r.setCategory(c); r.select(id); };
     s.studio().applyItems([]); put("shirts", "a"); put("pants", "j"); put("dresses", "d"); expect(s.worn()).toEqual(["d"]);
     put("shirts", "a"); expect(s.worn().sort()).toEqual(["a", "j"]);
+  });
+
+  it("keeps Pants open for new jeans, and Jeans when that is open", async () => {
+    await saved([own("t", "trousers")]);
+    const s = await open(), r = s.rack(), NEWJ = { ...NEW, name: "Jeans", slot: "bottom" as const, type: "jeans", garmentId: "jeans" };
+    r.setCategory("pants"); const a = r.tryItem(NEWJ); expect(s.rack().category).toBe("pants"); expect(s.rackPieces().map((p) => p.id)).toEqual([a.id, "t"]);
+    r.setCategory("shirts"); r.lead(a.id); expect(s.rack().category).toBe("pants"); r.setCategory("jeans"); r.lead(a.id); expect(s.rack().category).toBe("jeans"); r.lead("t"); expect(s.rack().category).toBe("pants");
   });
 
   it("tries a new piece without saving it, then saves it under the same id", async () => {

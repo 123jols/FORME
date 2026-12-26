@@ -14,9 +14,9 @@ def spec(p):
     for sx, S in ((1, 'L'), (-1, 'R')):
         J = {k: np.array([sx, 1, 1]) * p['leg'][k] for k in ('hip', 'knee', 'foot')}
         for f, Q in ((1, 'F'), (-1, 'B')):
-            fork = p['fork'][0 if f > 0 else 1]; d = .012 if f < 0 else 0; ky = .50; ex = .012 if f < 0 else -.006
+            fork = p['fork'][0 if f > 0 else 1]; d = .012 if f < 0 else 0; ky = p.get('ky', .50); ex = .012 if f < 0 else -.006
             # u from the centre seam (0) to the side seam; built for the left front, mirrored for the others
-            side = np.r_[bez([w, top], [w + .012, top - .050], [hq - .002, top - .12], [hq, top - .20], 14)[:-1], bez([hq, top - .20], [hq, top - .32], [hq*.5 + kq + ex - .012, ky + .12], [hq*.5 + kq + ex - .012, ky], 14)[:-1], [[hq*.5 + kq + ex - .012, ky], [hq*.5 + oq + ex - .012, hy]]]
+            side = np.r_[bez([w, top], [w + .012, top - .050], [hq - .002, top - .12], [hq, top - .20], 14)[:-1], bez([hq, top - .20], [hq, top - .32], [hq*.5 + kq + ex - .012, ky + p.get('kh', .12)], [hq*.5 + kq + ex - .012, ky], 14)[:-1], [[hq*.5 + kq + ex - .012, ky], [hq*.5 + oq + ex - .012, hy]]]
             ins = curve([hq*.5 - oq - ex - .012, hy], [hq*.5 - kq - ex - .012, ky], [-fork*.72, cy - .07], [-fork, cy], n=14)
             cen = bez([-fork, cy], [-fork*.35, cy + .004], [-.002, cy + .035], [0, cy + .10], 14); cen = np.r_[cen, [[d, top + (.018 if f < 0 else 0)]]]
             e = [('hem', np.array([side[-1], ins[0]])[::-1]), ('side', side[::-1]), ('top', np.array([side[0], cen[-1]])), ('cen', cen[::-1]), ('ins', ins[::-1])]

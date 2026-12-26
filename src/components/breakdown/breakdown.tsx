@@ -91,7 +91,7 @@ function Sequence() {
     ? { x: 12, y: 12, width: vw - 24, height: vh - 24 - 48 - 24 - snaps[Math.min(stop, 1)] }
     : { x: 32, y: 80, width: vw - 32 - 392, height: vh - 80 - 32 }), [phone, vw, vh, snaps, stop]);
 
-  const back = useCallback(() => router.push("/"), [router]);
+  const back = useCallback(() => router.push("/studio"), [router]);
   const close = () => { setSelected(null); if (layout) setOpen(false); else back(); };
   const move = (id: string, dx: number, dy: number) => setConfig((c) => ({ ...c, items: c.items.map((i) => (i.id === id ? { ...i, dx: i.dx + dx, dy: i.dy + dy } : i)) }));
 

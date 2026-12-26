@@ -21,7 +21,7 @@ export class RackStand {
     if (key === this.built) return;
     this.built = key; this.clear();
     if (free) { this.add([new CylinderGeometry(TUBE, TUBE, length, 32, 1).rotateZ(Math.PI / 2)], this.chrome); return; }
-    const w = length / 2, H = RACK.height, c = RACK.corner, y0 = 0.075, path = new CurvePath<Vector3>();
+    const w = length / 2, H = RACK.height, c = RACK.corner, y0 = RACK.bar, path = new CurvePath<Vector3>();
     path.add(new LineCurve3(v(-w, y0, 0), v(-w, H - c, 0))); path.add(new QuadraticBezierCurve3(v(-w, H - c, 0), v(-w, H, 0), v(-w + c, H, 0)));
     path.add(new LineCurve3(v(-w + c, H, 0), v(w - c, H, 0))); path.add(new QuadraticBezierCurve3(v(w - c, H, 0), v(w, H, 0), v(w, H - c, 0)));
     path.add(new LineCurve3(v(w, H - c, 0), v(w, y0, 0)));

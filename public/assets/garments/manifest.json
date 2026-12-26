@@ -1301,7 +1301,7 @@
     2500
    ],
    "glb": "/assets/garments/shirt-navy-short.glb",
-   "thumb": null,
+   "thumb": "/assets/thumbs/shirt-navy-short.webp",
    "defaultFit": "regular",
    "fits": [
     "fitted",
@@ -1327,7 +1327,8 @@
    "fabrics": [
     "twill",
     "wool",
-    "linen"
+    "linen",
+    "pinstripe"
    ],
    "colors": [
     {
@@ -1349,6 +1350,16 @@
      "id": "sand",
      "name": "Sand",
      "hex": "#c3b59c"
+    },
+    {
+     "id": "cream",
+     "name": "Cream",
+     "hex": "#e6decd"
+    },
+    {
+     "id": "beige",
+     "name": "Beige",
+     "hex": "#cbb99b"
     }
    ],
    "defaultColor": "taupe",
@@ -1379,8 +1390,7 @@
    "controls": [
     "break",
     "hang"
-   ],
-   "gsm": 270
+   ]
   },
   {
    "id": "longsleeve",
@@ -1497,7 +1507,7 @@
     3000
    ],
    "glb": "/assets/garments/shirt-blue.glb",
-   "thumb": null,
+   "thumb": "/assets/thumbs/shirt-blue.webp",
    "defaultFit": "regular",
    "fits": [
     "fitted",
@@ -1563,7 +1573,7 @@
     2500
    ],
    "glb": "/assets/garments/denim-shorts.glb",
-   "thumb": null,
+   "thumb": "/assets/thumbs/denim-shorts.webp",
    "defaultFit": "regular",
    "fits": [
     "fitted",
@@ -1626,7 +1636,7 @@
     3000
    ],
    "glb": "/assets/garments/polo-tipped.glb",
-   "thumb": null,
+   "thumb": "/assets/thumbs/polo-tipped.webp",
    "defaultFit": "regular",
    "fits": [
     "fitted",
@@ -1690,7 +1700,7 @@
     3500
    ],
    "glb": "/assets/garments/henley-knit.glb",
-   "thumb": null,
+   "thumb": "/assets/thumbs/henley-knit.webp",
    "defaultFit": "regular",
    "fits": [
     "fitted",
@@ -1755,7 +1765,7 @@
     4000
    ],
    "glb": "/assets/garments/cargo-olive.glb",
-   "thumb": null,
+   "thumb": "/assets/thumbs/cargo-olive.webp",
    "defaultFit": "regular",
    "fits": [
     "fitted",
@@ -1769,6 +1779,274 @@
     "hang"
    ],
    "gsm": 300
+  },
+  {
+   "id": "overshirt-beige",
+   "name": "Twill overshirt",
+   "label": "Beige overshirt",
+   "slot": "outerwear",
+   "type": "overshirt",
+   "fabric": "twill",
+   "fabrics": [
+    "twill",
+    "canvas",
+    "denim",
+    "wool"
+   ],
+   "colors": [
+    {
+     "id": "beige",
+     "name": "Beige",
+     "hex": "#cdbfa5"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#565a45"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1f1f21"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#28324a"
+    }
+   ],
+   "defaultColor": "beige",
+   "layer": 6,
+   "tags": [
+    "overshirt",
+    "shirt jacket",
+    "button-up",
+    "flap pockets",
+    "layering"
+   ],
+   "warmth": 2,
+   "breathable": true,
+   "formality": 1,
+   "estimatePHP": [
+    700,
+    4000
+   ],
+   "glb": "/assets/garments/overshirt-beige.glb",
+   "thumb": "/assets/thumbs/overshirt-beige.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "hang"
+   ],
+   "gsm": 270
+  },
+  {
+   "id": "blouson-black",
+   "name": "Zip blouson",
+   "label": "Black zip blouson",
+   "slot": "outerwear",
+   "type": "zip blouson",
+   "fabric": "nylon",
+   "fabrics": [
+    "nylon",
+    "twill",
+    "suede"
+   ],
+   "colors": [
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1c1c1d"
+    },
+    {
+     "id": "olive",
+     "name": "Olive",
+     "hex": "#4b4e3c"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#232c3f"
+    },
+    {
+     "id": "stone",
+     "name": "Stone",
+     "hex": "#b9b0a0"
+    }
+   ],
+   "defaultColor": "black",
+   "layer": 6,
+   "tags": [
+    "blouson",
+    "bomber",
+    "zip",
+    "rib",
+    "streetwear"
+   ],
+   "warmth": 2,
+   "breathable": false,
+   "formality": 1,
+   "estimatePHP": [
+    900,
+    6000
+   ],
+   "glb": "/assets/garments/blouson-black.glb",
+   "thumb": "/assets/thumbs/blouson-black.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "hang"
+   ],
+   "gsm": 240
+  },
+  {
+   "id": "jacket-wool-charcoal",
+   "name": "Short wool jacket",
+   "label": "Charcoal wool jacket",
+   "slot": "outerwear",
+   "type": "wool jacket",
+   "fabric": "wool",
+   "fabrics": [
+    "wool",
+    "suede",
+    "twill"
+   ],
+   "colors": [
+    {
+     "id": "charcoal",
+     "name": "Charcoal",
+     "hex": "#3d3e41"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1f1f21"
+    },
+    {
+     "id": "brown",
+     "name": "Brown",
+     "hex": "#4a3a2e"
+    },
+    {
+     "id": "camel",
+     "name": "Camel",
+     "hex": "#a98a62"
+    }
+   ],
+   "defaultColor": "charcoal",
+   "layer": 6,
+   "tags": [
+    "wool",
+    "short jacket",
+    "button front",
+    "boxy",
+    "smart"
+   ],
+   "warmth": 3,
+   "breathable": true,
+   "formality": 2,
+   "estimatePHP": [
+    1500,
+    9000
+   ],
+   "glb": "/assets/garments/jacket-wool-charcoal.glb",
+   "thumb": "/assets/thumbs/jacket-wool-charcoal.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "open",
+    "hang"
+   ],
+   "gsm": 620
+  },
+  {
+   "id": "hoodie",
+   "name": "Heavyweight hoodie",
+   "label": "Grey hoodie",
+   "slot": "top",
+   "type": "hoodie",
+   "fabric": "jersey",
+   "fabrics": [
+    "jersey",
+    "fleece"
+   ],
+   "colors": [
+    {
+     "id": "grey",
+     "name": "Grey marl",
+     "hex": "#8f9091"
+    },
+    {
+     "id": "black",
+     "name": "Black",
+     "hex": "#1c1c1d"
+    },
+    {
+     "id": "cream",
+     "name": "Cream",
+     "hex": "#e6dcc8"
+    },
+    {
+     "id": "navy",
+     "name": "Navy",
+     "hex": "#28324a"
+    },
+    {
+     "id": "forest",
+     "name": "Forest green",
+     "hex": "#26402f"
+    }
+   ],
+   "defaultColor": "grey",
+   "layer": 5,
+   "tags": [
+    "hoodie",
+    "streetwear",
+    "pullover",
+    "oversized",
+    "kangaroo pocket"
+   ],
+   "warmth": 3,
+   "breathable": true,
+   "formality": 0,
+   "estimatePHP": [
+    600,
+    4000
+   ],
+   "glb": "/assets/garments/hoodie.glb",
+   "thumb": "/assets/thumbs/hoodie.webp",
+   "defaultFit": "regular",
+   "fits": [
+    "fitted",
+    "regular",
+    "relaxed",
+    "oversized",
+    "extra"
+   ],
+   "controls": [
+    "hang"
+   ],
+   "gsm": 400
   }
  ]
 }

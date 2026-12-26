@@ -8,6 +8,11 @@
   initial-value: #c5c5c5;
 }
 
+/* The runway's present colours: registered, so they cross-fade between two looks. */
+@property --runway-wall { syntax: "<color>"; inherits: true; initial-value: #f7f2ec; }
+@property --runway-floor { syntax: "<color>"; inherits: true; initial-value: #e8ded3; }
+@property --runway-word { syntax: "<color>"; inherits: true; initial-value: #dccdbe; }
+
 :root {
   /* Type families (attached by src/app/fonts) */
   --family-sans: var(--font-instrument), "Helvetica Neue", Arial, sans-serif;
@@ -116,6 +121,22 @@
   --surface: color-mix(in srgb, var(--surface-base), var(--outfit-tint) var(--tint-amount));
 }
 
+/* Opening runway (docs/RUNWAY_DESIGN.md). One set per look: wall, floor, and the large word behind the figures.
+   Set --runway-* on the screen's own root; pages outside the runway do not read them. */
+:root {
+  /* Brown Study */ --look-1-wall: #f7f2ec; --look-1-floor: #e8ded3; --look-1-word: #dccdbe;
+  /* Sunday Coffee */ --look-2-wall: #faf8f0; --look-2-floor: #ede8da; --look-2-word: #dfd8c4;
+  /* Green 33 */ --look-3-wall: #f0f4ef; --look-3-floor: #dce4db; --look-3-word: #c6d3c6;
+  /* Tokyo Uniform */ --look-4-wall: #f3f4f5; --look-4-floor: #e1e3e5; --look-4-word: #cdd1d5;
+  /* Quiet Luxury */ --look-5-wall: #f7f1e3; --look-5-floor: #e9dec6; --look-5-word: #dccca9;
+  /* Midnight Archive */ --look-6-wall: #ecedee; --look-6-floor: #d9dbdd; --look-6-word: #c3c6ca;
+  /* Soft Minimal */ --look-7-wall: #fbf3ea; --look-7-floor: #f0e2d3; --look-7-word: #e4cfba;
+  /* Cobalt */ --look-8-wall: #edf2f8; --look-8-floor: #d8e1ec; --look-8-word: #bdcddf;
+  /* Cebu Summer */ --look-9-wall: #f6efe2; --look-9-floor: #e6d9c3; --look-9-word: #d6c3a3;
+  --cta: 52px;
+  --form: 360px;
+}
+
 @theme inline {
   --color-paper: var(--ground);
   --color-surface: var(--surface);
@@ -144,10 +165,12 @@
   --spacing-panel: var(--panel);
   --spacing-bar: var(--bar);
   --spacing-hit: var(--hit);
+  --spacing-cta: var(--cta);
+  --spacing-form: var(--form);
 }
 
 @theme {
-  /* Seven sizes. Nothing smaller than 11px. */
+  /* Eight sizes. Nothing smaller than 11px. */
   --text-*: initial;
   --text-label: 0.6875rem;
   --text-label--line-height: 1rem;
@@ -163,6 +186,10 @@
   --text-title: clamp(1.625rem, 1.35rem + 1vw, 2.25rem);
   --text-title--line-height: 1.08;
   --text-title--letter-spacing: -0.018em;
+  /* Opening, sign in and signup only. */
+  --text-headline: clamp(1.875rem, 1.504rem + 1.524vw, 2.875rem);
+  --text-headline--line-height: 1.04;
+  --text-headline--letter-spacing: -0.022em;
   --text-display: clamp(2.5rem, 1.8rem + 3vw, 4.75rem);
   --text-display--line-height: 0.98;
   --text-display--letter-spacing: -0.028em;

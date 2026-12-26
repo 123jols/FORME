@@ -6,6 +6,6 @@ export function enterOverlay(url: string, alreadyOpen: boolean) {
   else { window.history.pushState(null, "", url); pushed = true; }
 }
 export function leaveOverlay() {
-  if (pushed) window.history.back(); else window.history.replaceState(null, "", "/");
+  if (pushed) window.history.back(); else window.history.replaceState(null, "", location.pathname);
   pushed = false;
 }

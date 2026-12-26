@@ -1,4 +1,4 @@
 import type { Metadata } from "next";
-import { ToStudio } from "@/components/shell/ToStudio";
-export const metadata: Metadata = { title: "Studio" };
-export default function Page() { return <ToStudio />; }
+import { Rack } from "@/components/rack/Rack";
+export const metadata: Metadata = { title: "Wardrobe" };
+export default function Page() { return <Rack />; }

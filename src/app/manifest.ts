@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Lookbook", url: "/lookbook" },
-      { name: "My clothes", url: "/" },
+      { name: "My clothes", url: "/wardrobe" },
       { name: "Import a fit", url: "/import" },
     ],
   };

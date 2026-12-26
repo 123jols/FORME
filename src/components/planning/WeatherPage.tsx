@@ -22,7 +22,7 @@ const deg = (n: number) => `${Math.round(n)}°`;
 export function WeatherPage() {
   const setPrefs = usePrefs((s) => s.setPrefs), on = usePrefs((s) => s.weather && !!s.city);
   return (
-    <Page title="Weather" back="/lookbook" actions={on && <button type="button" className="btn" onClick={() => setPrefs({ weather: false })}>Turn weather off</button>}>
+    <Page title="Weather" back="/profile" actions={on && <button type="button" className="btn" onClick={() => setPrefs({ weather: false })}>Turn weather off</button>}>
       {on ? <Today /> : <div className="grid gap-8"><p className="max-w-md text-lead text-ink-soft">Choose a place and FORME checks each outfit against the heat, the rain and the air conditioning.</p><CityPicker /></div>}
     </Page>
   );
@@ -65,7 +65,7 @@ function Today() {
         <h2 className="pt-14 font-display text-title">{outfit.name} today</h2>
         {advice.length ? <ul className="grid max-w-lg gap-3 pt-4 text-ink-soft">{advice.map((a) => <li key={a.text}>{a.text}</li>)}</ul> : <p className="pt-4 text-ink-soft">It suits the day as it is.</p>}
         {ideas.length > 0 && <><h2 className="pt-14 font-display text-title">Made for this weather</h2>
-          <ul>{ideas.map((v) => <li key={v.why} className="flex min-h-16 items-center justify-between gap-6 rule-b"><span>{v.why}</span><button type="button" className="btn" onClick={() => { applyItems(v.items); router.push("/"); }}>Try on</button></li>)}</ul></>}
+          <ul>{ideas.map((v) => <li key={v.why} className="flex min-h-16 items-center justify-between gap-6 rule-b"><span>{v.why}</span><button type="button" className="btn" onClick={() => { applyItems(v.items); router.push("/studio"); }}>Try on</button></li>)}</ul></>}
       </section>
       <section aria-label="Your day" className="grid content-start gap-6">
         <Choice label="Where" multiple options={PLACES} value={plans} onChange={setPlans} />

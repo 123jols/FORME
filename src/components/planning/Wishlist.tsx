@@ -22,7 +22,7 @@ export function Wishlist() {
   const [adding, setAdding] = useState(false);
   useLayoutEffect(() => () => setAdding(false), []);
   return (
-    <Page title="Wishlist" back="/wardrobe" actions={<><Link href="/budget" className="btn">Budget</Link><button type="button" className="btn btn-solid" onClick={() => setAdding(true)}>Add a wish</button></>}>
+    <Page title="Wishlist" back="/profile" actions={<><Link href="/budget" className="btn">Budget</Link><button type="button" className="btn btn-solid" onClick={() => setAdding(true)}>Add a wish</button></>}>
       <List /><Unlocks />
       <Dialog open={adding} onClose={() => setAdding(false)} title="Add a wish"><Form onDone={() => setAdding(false)} /></Dialog>
     </Page>

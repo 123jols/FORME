@@ -37,6 +37,12 @@ export async function enter(page, who, mode) {
   await page.getByLabel("Email").fill(who.email);
   await page.getByLabel(/^Password/).fill(who.password);
   await page.getByTestId("account-submit").click();
+  if (mode === "up") {
+    // The link from the development mailbox, opened in the same browser as a person would.
+    let link;
+    for (let i = 0; i < 40 && !link; i++) { await page.waitForTimeout(500); link = (await (await page.request.get(`/api/auth/dev-mail?email=${encodeURIComponent(who.email)}`)).json()).mails[0]?.link; }
+    await page.goto(link);
+  }
   await page.getByText(who.email).first().waitFor();
 }
 export async function synced(page) { await page.getByText(/^Synced at/).waitFor(); }

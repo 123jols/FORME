@@ -12,12 +12,12 @@ import { PublicProfile } from "./PublicProfile";
 
 interface Place { href: string; name: string; about: string }
 const PLACES: Place[] = [
-  { href: "/style-dna", name: "Style DNA", about: "Colors, cuts and pairings you return to" }, { href: "/calendar", name: "Calendar", about: "What you planned and wore" }, { href: "/wardrobe", name: "My Wardrobe", about: "The clothes you own" },
-  { href: "/body", name: "Body", about: "Measurements of the mannequin" }, { href: "/settings", name: "Settings", about: "Units, motion, weather, privacy and data" },
+  { href: "/lookbook", name: "Lookbook", about: "Looks you saved, and collections" }, { href: "/wishlist", name: "Wishlist", about: "Clothes you want, with their real prices" }, { href: "/calendar", name: "Calendar", about: "What you planned and wore" },
+  { href: "/body", name: "Measurements", about: "The body of your mannequin" }, { href: "/style-dna", name: "Style DNA", about: "Colors, cuts and pairings you return to" }, { href: "/settings", name: "Settings", about: "Units, motion, weather, privacy and data" },
 ];
 const MODERATION: Place = { href: "/moderation", name: "Moderation", about: "Posts, comments and profiles waiting for review" };
 
-export function Profile() { return <Page title="Profile"><Suspense fallback={null}><Contents /></Suspense></Page>; }
+export function Profile() { return <Page title="Profile" back={null}><Suspense fallback={null}><Contents /></Suspense></Page>; }
 
 function Contents() {
   const { status, user, message, question } = useAccount();

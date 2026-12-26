@@ -1,10 +1,11 @@
 /** Runtime validation for everything read back from storage, a file or the network. Types live in contracts. */
 import { z } from "zod";
 import type {
-  BlobRef, BodyMeasurements, BodyProfile, CalendarEntry, CameraSettings, ClosetItem, Collection, FitPicture, GarmentDef, GarmentMeasures, GarmentPhoto, GarmentPrint, ImportJob, ItemStatus, LaundryState, LibraryData,
-  LightingSettings, LookSource, Outfit, OutfitItem, OutfitVersion, PricePoint, ProductInfo, SavedLook, SizeChart, StoragePlace, StorageUnit, StylePreferences, TasteEvent, WardrobeLayout, WearEvent, WishlistItem,
+  BlobRef, BodyProfile, BodyShape, CalendarEntry, CameraSettings, ClosetItem, Collection, FitPicture, GarmentDef, GarmentMeasures, GarmentPhoto, GarmentPrint, ImportJob, ItemStatus, LaundryState, LibraryData,
+  LightingSettings, LookSource, OnboardingProgress, Outfit, OutfitItem, OutfitVersion, PricePoint, ProductInfo, SavedLook, SizeChart, StoragePlace, StorageUnit, StylePreferences, TasteEvent, WardrobeLayout, WearEvent, WishlistItem,
 } from "@/contracts";
-import { DEFAULT_PROFILE, RANGES } from "@/data/body";
+import { DEFAULT_PROFILE, MODEL_RANGES, RANGES, STORED_MEASURES } from "@/data/body";
+import { isStyleTag } from "@/data/styles";
 
 const id = z.string().min(1).max(120);
 const text = z.string().max(4000);
@@ -27,20 +28,27 @@ export const appearanceSchema = z.enum(["porcelain", "carbon", "gallery"]);
 export const finishSchema = z.enum(["porcelain", "ivory", "graphite", "silver", "charcoal", "black"]);
 export const sceneSchema = z.enum(["cyclorama", "concrete", "apartment", "loft", "daylight", "brutalist", "runway", "catalog", "street", "rooftop", "graphite"]);
 export const occasionSchema = z.enum(["daily", "university", "work", "dinner", "formal", "travel", "beach", "night"]);
-const silhouetteSchema = z.enum(["slim", "regular", "athletic", "broad", "curvy", "plus", "custom"]);
+const silhouetteSchema = z.enum([
+  "slim", "regular", "athletic", "broad", "curvy", "plus", "custom", "petite", "hourglass", "pear", "apple", "rectangle", "inverted", "muscular", "stocky", "straight", "relaxed", "soft",
+]);
 
-const m = (k: keyof BodyMeasurements) => z.number().min(RANGES[k].min).max(RANGES[k].max);
-export const measurementsSchema: z.ZodType<BodyMeasurements> = z.object({
+const widest = (k: keyof BodyShape) => [RANGES[k], ...Object.values(MODEL_RANGES).flatMap((r) => r[k] ?? [])];
+const m = (k: keyof BodyShape) => z.number().min(Math.min(...widest(k).map((r) => r.min))).max(Math.max(...widest(k).map((r) => r.max)));
+const extra = (k: keyof BodyShape) => m(k).optional().catch(undefined);
+export const measurementsSchema: z.ZodType<BodyShape> = z.object({
   height: m("height"), weight: m("weight"), shoulder: m("shoulder"), chest: m("chest"), waist: m("waist"), hip: m("hip"),
   arm: m("arm"), leg: m("leg"), inseam: m("inseam"), torso: m("torso"), thigh: m("thigh"), calf: m("calf"), neck: m("neck"),
   shoe: m("shoe"), proportion: m("proportion"),
+  underbust: extra("underbust"), upperChest: extra("upperChest"), upperArm: extra("upperArm"), forearm: extra("forearm"), wrist: extra("wrist"), waistHeight: extra("waistHeight"),
+  abdomen: extra("abdomen"), highHip: extra("highHip"), knee: extra("knee"), ankle: extra("ankle"), footLength: extra("footLength"),
+  shoulderSlope: extra("shoulderSlope"), volumeBalance: extra("volumeBalance"), muscularity: extra("muscularity"), posture: extra("posture"),
 });
-const measurementKey = z.enum([
-  "height", "weight", "shoulder", "chest", "waist", "hip", "arm", "leg", "inseam", "torso", "thigh", "calf", "neck", "shoe", "proportion",
-]);
+const measurementKey = z.enum(STORED_MEASURES);
 export const bodyProfileSchema: z.ZodType<BodyProfile> = z.object({
-  id, name: short, silhouette: silhouetteSchema, measurements: measurementsSchema, overrides: z.array(measurementKey).max(15),
+  id, name: short, silhouette: silhouetteSchema, measurements: measurementsSchema, overrides: z.array(measurementKey).max(STORED_MEASURES.length),
   finish: finishSchema, updatedAt: iso,
+  model: z.enum(["female", "male", "neutral"]).optional().catch(undefined), preferredFit: fitSchema.optional().catch(undefined), pose: poseSchema.optional().catch(undefined),
+  camera: z.lazy(() => cameraSchema).optional().catch(undefined), view: z.enum(["front", "threequarter", "side", "back"]).optional().catch(undefined), lookIds: z.array(id).max(1000).optional().catch(undefined),
 });
 
 export const blobRefSchema: z.ZodType<BlobRef> = z.discriminatedUnion("kind", [
@@ -141,7 +149,7 @@ const closetItemShape = z.object({
   imageHash: loose(z.string().regex(/^[0-9a-f]{16}$/)), laundryAt: loose(iso),
   // A status this version does not know must not turn a wish into something owned.
   status: statusSchema.optional().catch("archived"), product: loose(productSchema), inBag: loose(z.boolean()), sample: loose(z.string().min(1).max(60)),
-  rackCategory: loose(z.enum(["shirts", "pants", "hoodies", "jackets", "shorts", "dresses", "shoes", "accessories"])),
+  rackCategory: loose(z.enum(["shirts", "pants", "hoodies", "jackets", "shorts", "dresses", "shoes", "accessories", "blouses", "jeans", "skirts", "bags"])),
   photoCloth: loose(garmentPhotoSchema), photoMarks: loose(z.object({ front: loose(marks), back: loose(marks) })), measures: loose(measuresSchema),
 });
 export const closetItemSchema: z.ZodType<ClosetItem> = closetItemShape;
@@ -166,6 +174,12 @@ export const wearSchema: z.ZodType<WearEvent> = z.object({
 export const preferencesSchema: z.ZodType<StylePreferences> = z.object({
   likedColors: z.array(hex).max(40), avoidedColors: z.array(hex).max(40), fits: z.array(fitSchema), fabrics: z.array(fabricSchema),
   occasions: z.array(occasionSchema), notes: text, resetAt: iso.optional(),
+  // One unknown style must not cost the others.
+  styles: z.array(z.string()).transform((l) => l.filter(isStyleTag)).optional().catch(undefined), customStyles: z.array(z.string().min(1).max(60)).max(20).optional().catch(undefined),
+});
+export const onboardingSchema: z.ZodType<OnboardingProgress> = z.object({
+  step: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]), skipped: z.array(z.number().int().min(1).max(6)).max(6).optional().catch(undefined),
+  lookId: id.optional().catch(undefined), doneAt: iso.optional(), updatedAt: iso,
 });
 export const tasteSchema: z.ZodType<TasteEvent> = z.object({ lookId: id, at: iso, outfit: outfitSchema });
 
@@ -196,6 +210,7 @@ export function parseLibrary(raw: unknown): Parsed<LibraryData> | null {
   const deleted = z.record(z.string(), iso).safeParse(raw.deleted);
   const layout = layoutSchema.safeParse(raw.layout);
   if (!layout.success && raw.layout !== undefined) dropped++;
+  const onboarding = onboardingSchema.safeParse(raw.onboarding);
   return {
     data: {
       looks: list("looks", savedLookSchema), collections: list("collections", collectionSchema), closet: list("closet", closetItemSchema),
@@ -203,7 +218,7 @@ export function parseLibrary(raw: unknown): Parsed<LibraryData> | null {
       liked: list("liked", tasteSchema), dismissed: list("dismissed", tasteSchema), profiles,
       activeProfileId: profiles.find((p) => p.id === raw.activeProfileId)?.id ?? profiles[0].id,
       preferences: prefs.success ? prefs.data : base.preferences, deleted: deleted.success ? deleted.data : {},
-      ...(layout.success ? { layout: layout.data } : {}),
+      ...(layout.success ? { layout: layout.data } : {}), ...(onboarding.success ? { onboarding: onboarding.data } : {}),
     },
     dropped,
   };

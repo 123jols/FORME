@@ -1,4 +1,5 @@
 /** Combining two copies of a person's data: guest into account, tab with tab, export file with library. */
+import { joinOnboarding } from "./onboarding";
 import type { LibraryData } from "@/contracts";
 
 type ListKey = "looks" | "collections" | "closet" | "wishlist" | "calendar" | "wears" | "profiles";
@@ -37,9 +38,12 @@ export function mergeLibrary(a: LibraryData, b: LibraryData): LibraryData {
   out.preferences = {
     likedColors: uniq(p.likedColors, q.likedColors), avoidedColors: uniq(p.avoidedColors, q.avoidedColors), fits: uniq(p.fits, q.fits),
     fabrics: uniq(p.fabrics, q.fabrics), occasions: uniq(p.occasions, q.occasions), notes: p.notes || q.notes,
+    ...(p.styles || q.styles ? { styles: uniq(p.styles ?? [], q.styles ?? []) } : {}), ...(p.customStyles || q.customStyles ? { customStyles: uniq(p.customStyles ?? [], q.customStyles ?? []).slice(0, 20) } : {}),
     ...((p.resetAt ?? "") > (q.resetAt ?? "") ? { resetAt: p.resetAt } : q.resetAt ? { resetAt: q.resetAt } : {}),
   };
   // The furniture is one thing: the newest arrangement wins. Items whose unit is gone find a new place in arrange().
   if (b.layout && (!a.layout || b.layout.updatedAt > a.layout.updatedAt)) out.layout = b.layout;
+  const onboarding = joinOnboarding(a.onboarding, b.onboarding);
+  if (onboarding) out.onboarding = onboarding;
   return out;
 }

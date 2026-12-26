@@ -74,7 +74,7 @@ async function dressBase(r: OnBase, bodyVerts: number): Promise<GarmentAsset> {
   const parts = base.parts.map((p, i): GarmentPart => {
     const source = new BufferGeometry(), places = p.shape.base.slice(), morphs: Record<string, Float32Array> = {};
     for (const n of ["uv", "uv1", "color", "skinIndex", "skinWeight"]) if (p.source.hasAttribute(n)) source.setAttribute(n, p.source.getAttribute(n));
-    for (const [name, m] of Object.entries(p.shape.morphs)) { const k = r.weights[name]; if (k) for (let v = 0; v < places.length; v++) places[v] += m[v] * k; if (!/^(len|arm)_/.test(name)) morphs[name] = m; }
+    for (const [name, m] of Object.entries(p.shape.morphs)) { const k = r.weights[name]; if (k) for (let v = 0; v < places.length; v++) places[v] += m[v] * k; if (!/^(len|arm|leg)_/.test(name)) morphs[name] = m; }
     source.setAttribute("position", new BufferAttribute(places, 3));
     source.userData.photo = { atlas } satisfies MadeLook;
     if (i === 0) source.addEventListener("dispose", () => { atlas.dispose(); (atlas.image as ImageBitmap).close(); releaseGarment(url); });

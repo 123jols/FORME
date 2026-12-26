@@ -23,6 +23,9 @@ function build<P, U>(o: Options, needsUser: boolean, handler: Handler<P, U>) {
     await rateLimit(`${name}:ip:${clientIp(request)}`, scaled(name, request));
     const { user, cookies } = await auth().current(request);
     if (needsUser && !user) throw unauthorized();
+    // A page that still shows the last person must not write into the account that is signed in now.
+    const meant = request.headers.get("x-forme-user");
+    if (meant && meant !== user?.id) throw new HttpError(409, "other_account", "This browser is signed in to another account by now.");
     if (user) await rateLimit(`${name}:user:${user.id}`, LIMITS[name]);
     const params = (await context?.params) ?? ({} as P);
     const result = await attempt(() => handler({

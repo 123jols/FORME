@@ -7,6 +7,7 @@ import { buildCloth, clothDisplacement, coveredAbove, deform, joinNormals, push,
 import { acquireGarment, releaseGarment, type GarmentAsset } from "./load";
 import { GAP, GAP_THICK, settle } from "./settle";
 import { clothOf as pictureOf, dressMade, PhotoWear } from "../photo";
+import { armBonesOf, keepSleeves, sleeveShare } from "./sleeves";
 import { createMaterial, dressMaterial, partLook } from "./materials";
 
 const FADE_MS = 280;
@@ -14,7 +15,7 @@ const LAYER_GAP = 0.0012;
 /** Layers are fitted to each other again this long after the last change of the body. Until then they keep the distance they had. */
 const SETTLE_MS = 150;
 
-interface Piece { mesh: SkinnedMesh; material: MeshPhysicalMaterial; part: GarmentAsset["parts"][number]; scratch: Float32Array }
+interface Piece { mesh: SkinnedMesh; material: MeshPhysicalMaterial; part: GarmentAsset["parts"][number]; scratch: Float32Array; /** Per vertex, see sleeves.ts. */ sleeve: Float32Array | null; undraped?: Float32Array }
 interface Worn {
   def: GarmentDef & { glb: string }; item: OutfitItem; asset: GarmentAsset; group: Group; pieces: Piece[]; cloth: Cloth; seams: Seams; photo: PhotoWear; /** Piece and vertex where each cloth vertex is found. */ rep: Int32Array; moved: Float32Array; spare: Float32Array; /** How far each cloth vertex gave way to the layers above, last time that was worked out. */ give: Float32Array | null;
   layer: number; weights: Record<string, number>; opacity: number; leaving: boolean;
@@ -32,7 +33,7 @@ export function effectiveLayer(def: GarmentDef, item: OutfitItem): number {
 
 export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
   const group = new Group(), worn = new Map<string, Worn>(), /** Built, but something of it still loads. */ made = new Map<string, Worn>(), leaving = new Set<Worn>(), count = body.rest.length / 3;
-  const hidden = new Uint8Array(count), identity = new Matrix4();
+  const hidden = new Uint8Array(count), identity = new Matrix4(), armBones = armBonesOf(body.skeleton.bones.map((b) => b.name));
   let alone: string | null = null, run = 0, lift = 0, frame = 0, last = 0, disposed = false, later: ReturnType<typeof setTimeout> | undefined;
 
   /** Shapes everything that is worn, then lets each layer give way to the ones above it. */
@@ -71,7 +72,12 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
       deform(part.shape, w.weights, w.moved, pos);
       return pos;
     });
-    body.drape?.(w.def.slot, places); // needs all parts together, to find the hem
+    if (body.drape) {
+      const sleeved = w.def.slot === "top" || w.def.slot === "outerwear";
+      if (sleeved) w.pieces.forEach((p, i) => p.sleeve && (p.undraped ??= new Float32Array(places[i].length)).set(places[i]));
+      body.drape(w.def.slot, places); // needs all parts together, to find the hem
+      if (sleeved) w.pieces.forEach((p, i) => p.undraped && keepSleeves(places[i], p.undraped, p.sleeve));
+    }
     const { give } = w;
     for (const { mesh, part, scratch } of w.pieces) {
       const p = mesh.geometry.getAttribute("position") as BufferAttribute, n = mesh.geometry.getAttribute("normal") as BufferAttribute;
@@ -98,7 +104,7 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
       mesh.bind(body.skeleton, identity); mesh.bindMode = "attached";
       mesh.frustumCulled = false; mesh.castShadow = part.slot !== "stitch"; mesh.receiveShadow = true; mesh.userData.garmentId = def.id;
       g.add(mesh);
-      return { mesh, material, part, scratch: new Float32Array(weldCount(part.shape.weld) * 3) };
+      return { mesh, material, part, sleeve: sleeveShare(part.source, armBones), scratch: new Float32Array(weldCount(part.shape.weld) * 3) };
     });
     const cloth = clothOf(asset, body), size = cloth.loose.length * 3;
     return { def, item, asset, group: g, pieces, cloth, seams: seamsOf(asset.parts.map((p) => p.shape)), photo: new PhotoWear(def.id, o.anisotropy), rep: representatives(asset, cloth.loose.length), moved: new Float32Array(size), spare: new Float32Array(size), give: null, layer: def.layer, weights: {}, opacity: 1, leaving: false };

@@ -61,14 +61,13 @@ export function LightMenu({ appearance, scene, onStudio, lighting, onLighting, o
 export function ControlStrip({ pose, onPose, ...light }: Props) {
   return (
     <div role="toolbar" aria-label="Mannequin" className="flex gap-6 whitespace-nowrap">
-      <button type="button" className="btn" onClick={() => stageControls()?.rotateBy(Math.PI / 4, true)}>Rotate</button>
+      <button type="button" className="btn" onClick={() => stageControls()?.rotateBy(Math.PI / 4, true)}>Turn</button>
       {VIEWS.filter((v) => v.id !== "threequarter").map((v) => <button key={v.id} type="button" data-testid={`view-${v.id}`} className="btn" onClick={() => stageControls()?.setView(v.id, true)}>{v.name}</button>)}
       <PoseMenu pose={pose} onPose={onPose} />
       <Link href="/body" data-testid="open-body" className="btn">Body</Link>
       <LightMenu {...light} />
       <Link href="/compare" data-testid="open-compare" className="btn">Compare</Link>
-      <Link href="/breakdown" data-testid="open-breakdown" className="btn">Breakdown</Link>
-      <Link href="/stylist" data-testid="open-stylist" className="btn">Stylist</Link>
+      <Link href="/photoshoot" className="btn">Photoshoot</Link>
     </div>
   );
 }

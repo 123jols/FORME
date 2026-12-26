@@ -11,7 +11,7 @@ const SIDE = 110;
 /** Below this the silhouette is no single top laid flat: folded, covered, or two things at once. */
 export const SURE = 0.88;
 
-export function findPoints(alpha: Uint8ClampedArray, w: number, h: number, sleeves: SleeveHint, given: Marks | null): FoundPoints | null {
+export function findPoints(alpha: Uint8ClampedArray, w: number, h: number, sleeves: SleeveHint, given: Marks | null, hood = false): FoundPoints | null {
   const mask = cleanMask(alpha, w, h), { width: W, height: H } = mask, o = findOutline((i) => mask.data[i] === 1, W, H);
   if (!o) return null;
   const outline = spread([...o.loop, o.loop[0]], 401).slice(0, -1).map(([x, y]): Point => [(x + 0.5) / W, (y + 0.5) / H]);
@@ -21,10 +21,33 @@ export function findPoints(alpha: Uint8ClampedArray, w: number, h: number, sleev
   const small = resample({ data: rgba, width: W, height: H }, sw, sh).data, p = poseTop(Uint8Array.from({ length: sw * sh }, (_, i) => (small[i * 4] > 127 ? 1 : 0)), sw, sh, sleeves);
   if (!p) return null;
   const at = Object.fromEntries(Object.entries(p.points).map(([n, [x, y]]) => [n, [(x / sw) * W, (y / sh) * H] as Point])), marks = snap(at, o, W, H, p.pose.L.length + p.pose.R.length < p.pose.half * 0.5);
+  if (hood) belowHood(marks, o);
   const unit: Marks = Object.fromEntries(Object.entries(marks).map(([n, [x, y]]) => [n, [Math.min(1, Math.max(0, x / W)), Math.min(1, Math.max(0, y / H))] as Point]));
   return { marks: unit, outline, agree: p.agree, collar: rise(unit, outline, w / h), aspect: w / h };
 }
 
+/** A hood stands or lies above the shoulders and looks like a very wide collar. The garment begins where it joins them: at the hollow between hood and shoulder. */
+function belowHood(m: Marks, o: Outline): void {
+  const half = distance(m.armpitL, m.armpitR) / 2, cx = (m.armpitL[0] + m.armpitR[0]) / 2, loop = spread([...o.loop, o.loop[0]], 601).slice(0, -1), n = loop.length, arm = Math.max(3, Math.round((half * 0.2) / (distance(loop[1], loop[0]) || 1)));
+  const join = (left: boolean): Point | null => {
+    let best = 0.22, at: Point | null = null;
+    loop.forEach((p, i) => {
+      const out = (left ? cx - p[0] : p[0] - cx) / half;
+      if (out < 0.2 || out > 1.1 || p[1] > m[left ? "armpitL" : "armpitR"][1] - half * 0.3) return;
+      const a = loop[(i - arm + n) % n], b = loop[(i + arm) % n], turn = -Math.atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]));
+      if (turn > best) { best = turn; at = p; }
+    });
+    return at;
+  }, L = join(true), R = join(false);
+  if (!L && !R) return;
+  // One side alone shows the height for both, as long as the garment hangs straight.
+  const y = { L: (L ?? R)![1], R: (R ?? L)![1] };
+  for (const s of ["L", "R"] as const) {
+    const m1 = s === "L" ? -1 : 1, x = cx + m1 * half * 0.92, line = loop.filter((p) => p[1] > y[s] - half * 0.05 && p[1] < m[`armpit${s}`][1] && (p[0] - cx) * m1 > 0), edge = line.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x))[0];
+    m[`neck${s}`] = [cx + m1 * half * 0.36, y[s] - half * 0.06];
+    if (m[`shoulder${s}`][1] < y[s] + half * 0.02) m[`shoulder${s}`] = edge && Math.abs(edge[0] - x) < half * 0.2 ? edge : [x, y[s] + half * 0.1];
+  }
+}
 const rise = (m: Marks, outline: Point[], aspect: number): number => ((m.neckL[1] + m.neckR[1]) / 2 - Math.min(...outline.filter(([x]) => x > m.neckL[0] && x < m.neckR[0]).map((p) => p[1]), 1)) / (((m.armpitR[0] - m.armpitL[0]) * aspect) / 2 || 1);
 
 /** Moves the points of the paper garment onto the real corners beside them. A point with nothing beside it, such as an armpit under a sleeve, stays. */

@@ -46,8 +46,19 @@ def finish(gid, sew, uv, V, p, B):
     welt(g, 'frontL', [.078, 1.318], [.200, 1.318])
     for q, m in (('frontL', 1), ('frontR', -1)): welt(g, q, [m*.196, hem + .175], [m*.236, hem + .035], h=.016)
     zipper(g, (('frontL', 'zip'), ('bandL', 'e0'), ('frontR', 'zip'), ('bandR', 'e1'))); pull(g, 'bandL', [.001, bh*.62]); return g
+def finish_ribbed(gid, sew, uv, V, p, B):
+    """A light shell with knitted collar, cuffs and hem band, a zip and slanted side pockets."""
+    g = F.Garment(sew, uv, V); g.cloth(['main', 'rib']); hem, bh = p['top'] - p['len'], p['bandh']; sdf = G.arm_sdf(B, 0, G.N)
+    L.neckband(g, L.neckline(sew, ('frontL', 'neck'), ('back', 'neck'), ('frontR', 'neck')), .046, th=.0042, body=sdf, columns=64)
+    for q in ('cuffL', 'cuffR'): g.hem(q, 'bot', 'rib', depth=p['cuffh']*.8, thick=.0036)
+    for q in ('bandL', 'bandR', 'bandB'): g.hem(q, 'bot', 'rib', depth=bh*.8, thick=.0040)
+    for q, e in (('frontL', 'zip'), ('frontR', 'zip'), ('bandL', 'e0'), ('bandR', 'e1')): g.hem(q, e, 'main' if q[0] == 'f' else 'rib', depth=.040, thick=.0028); g.parts[-1].lined[:] = 0
+    for q in ('frontL', 'frontR'): g.ribbon(q, g.edge_offset(q, 'zip', .0105))
+    for q, es in (('frontL', ('arm', 'sh')), ('frontR', ('arm', 'sh')), ('back', ('armL', 'armR', 'shL', 'shR'))): [g.ribbon(q, g.edge_offset(q, e, .0030)) for e in es]
+    for q, m in (('frontL', 1), ('frontR', -1)): welt(g, q, [m*.178, hem + .205], [m*.222, hem + .060], h=.018, lift=.0026)
+    zipper(g, (('frontL', 'zip'), ('bandL', 'e0'), ('frontR', 'zip'), ('bandR', 'e1'))); pull(g, 'bandL', [.001, bh*.62]); return g
 if __name__ == '__main__':
     gid = sys.argv[1]; B = C.Body(); p = G.params(B, gid); sew = Sewn(G.spec, p, h=G.KIND[gid]['h']); V = {}; names = [v for v in ('regular', 'fitted', 'relaxed', 'oversized', 'extra', 'open', 'hang') if os.path.exists(os.path.join(C.CACHE, f'{gid}.{v}.npz'))]
     for k in names: d = np.load(os.path.join(C.CACHE, f'{gid}.{k}.npz')); V[k] = d['X']; uv = d['uv'] if k == 'regular' else uv
     for k in V: V[k] = F.tidy(V[k], sew.T, [np.r_[sew.w_ids('frontL', 'zip'), sew.w_ids('bandL', 'e0')[1:]], np.r_[sew.w_ids('bandR', 'e1'), sew.w_ids('frontR', 'zip')[1:]]] if 'zip' in sew.idx['frontL'] else [])
-    g = finish(gid, sew, uv, V, p, B); print('tris', sum(len(q.T) for q in g.parts)); F.export(gid, g, B, looks={'main': dict(inside='#241d1a')}); K.publish(gid, ['open', 'hang'], [f for f in K.FITS5 if f in names], gsm=750)
+    rib = gid == 'blouson-black'; g = (finish_ribbed if rib else finish)(gid, sew, uv, V, p, B); print('tris', sum(len(q.T) for q in g.parts)); F.export(gid, g, B, looks={'main': dict(inside='#2a2b2d' if rib else '#241d1a')}); K.publish(gid, ['open', 'hang'], [f for f in K.FITS5 if f in names], gsm=G.KIND[gid].get('gsm', 750))

@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import type {
-  BlobRef, BodyProfile, CalendarEntry, ClosetItem, Collection, LibraryData, Outfit, SavedLook, StylePreferences, TasteEvent, WearEvent, WishlistItem,
+  BlobRef, BodyProfile, CalendarEntry, ClosetItem, Collection, LibraryData, OnboardingProgress, OnboardingStep, Outfit, SavedLook, StylePreferences, TasteEvent, WearEvent, WishlistItem,
 } from "@/contracts";
 import { builtInLook, STARTER_LOOKS } from "@/data/looks";
 import { localDay, newId, nowIso } from "@/lib/id";
@@ -44,6 +44,9 @@ export interface LibraryState extends LibraryData {
   /** The last profile cannot be removed. */ removeProfile(id: string): void;
   setActiveProfile(id: string): void;
   setPreferences(p: Partial<StylePreferences>): void;
+  /** Signup. The runway look is only a hint. Starting again keeps the step. */ beginOnboarding(lookId?: string): void;
+  /** Answered or skipped: the next step is opened. The answers themselves go to the body and the preferences. */ passStep(step: OnboardingStep, skipped?: boolean): void;
+  /** Back, or straight to a step. */ openStep(step: OnboardingStep): void; finishOnboarding(): void;
   /** Forgets everything learned so far; saved looks stay. */ resetStyle(): void;
   like(o: Outfit): void; dismiss(o: Outfit): void; clearTaste(lookId: string): void;
   /** Combine with an account or an export file. */ merge(data: LibraryData): void;
@@ -82,6 +85,8 @@ export const useLibrary = create<LibraryState>((set, get) => {
     const e: TasteEvent = { lookId: o.id, at: nowIso(), outfit: o };
     return { [key]: [...s[key].filter((x) => x.lookId !== o.id), e].slice(-500), [other]: s[other].filter((x) => x.lookId !== o.id) } as Partial<LibraryState>;
   });
+
+  const onboard = (f: (o: OnboardingProgress) => OnboardingProgress) => set((s) => ({ onboarding: { ...f(s.onboarding ?? { step: 1, updatedAt: "" }), updatedAt: nowIso() } }));
 
   return {
     ...emptyLibrary(), hydrated: false,
@@ -173,7 +178,8 @@ export const useLibrary = create<LibraryState>((set, get) => {
     },
     putProfile: (p) => set((s) => ({ profiles: s.profiles.some((x) => x.id === p.id) ? s.profiles.map((x) => (x.id === p.id ? p : x)) : [...s.profiles, p] })),
     addProfile(name, from) {
-      const p: BodyProfile = { ...from, id: newId("body"), name: name.trim() || "Untitled", updatedAt: nowIso() };
+      // Looks belong to the body they were linked to.
+      const p: BodyProfile = { ...from, lookIds: undefined, id: newId("body"), name: name.trim() || "Untitled", updatedAt: nowIso() };
       set((s) => ({ profiles: [...s.profiles, p], activeProfileId: p.id }));
       return p;
     },
@@ -184,18 +190,22 @@ export const useLibrary = create<LibraryState>((set, get) => {
     },
     setActiveProfile: (id) => { if (get().profiles.some((p) => p.id === id)) set({ activeProfileId: id }); },
     setPreferences: (p) => set((s) => ({ preferences: { ...s.preferences, ...p } })),
+    beginOnboarding: (lookId) => onboard((o) => ({ ...o, ...(lookId ? { lookId } : {}) })),
+    passStep: (step, skipped = false) => onboard((o) => ({ ...o, step: Math.min(6, step + 1) as OnboardingStep, skipped: [...(o.skipped ?? []).filter((n) => n !== step), ...(skipped ? [step] : [])].sort() })),
+    openStep: (step) => onboard((o) => ({ ...o, step })),
+    finishOnboarding: () => onboard((o) => ({ ...o, doneAt: o.doneAt ?? nowIso() })),
     resetStyle: () => set({ preferences: { ...emptyLibrary().preferences, resetAt: nowIso() }, liked: [], dismissed: [] }),
     like: (o) => taste("liked", "dismissed", o),
     dismiss: (o) => taste("dismissed", "liked", o),
     clearTaste: (id) => set((s) => ({ liked: s.liked.filter((e) => e.lookId !== id), dismissed: s.dismissed.filter((e) => e.lookId !== id) })),
     merge: (data) => set((s) => mergeLibrary(pickLibrary(s), data)),
-    replaceAll: (data) => set({ ...data, layout: data.layout }),
+    replaceAll: (data) => set({ ...data, layout: data.layout, onboarding: data.onboarding }),
   };
 });
 
 export const pickLibrary = (s: LibraryState): LibraryData => ({
   looks: s.looks, collections: s.collections, closet: s.closet, wishlist: s.wishlist, calendar: s.calendar, wears: s.wears, profiles: s.profiles,
-  activeProfileId: s.activeProfileId, preferences: s.preferences, liked: s.liked, dismissed: s.dismissed, deleted: s.deleted, layout: s.layout,
+  activeProfileId: s.activeProfileId, preferences: s.preferences, liked: s.liked, dismissed: s.dismissed, deleted: s.deleted, layout: s.layout, onboarding: s.onboarding,
 });
 export const nextLookNumber = (looks: { number: number }[]) => Math.max(STARTER_LOOKS.length, ...looks.map((l) => l.number)) + 1;
 /** A saved look or a starter look. */
@@ -203,7 +213,8 @@ export const findLook = (looks: SavedLook[], id: string): Outfit | SavedLook | u
 
 export const libraryPersistence = persistStore<LibraryState, LibraryData>(useLibrary, {
   // 2: six laundry states and the furniture. Nothing to convert, but a tab with the old version would drop what it does not know, so it must stop writing.
-  key: "library", version: 2, pick: pickLibrary, parse: parseLibrary, restore: (d) => d, merge: mergeLibrary, share: true,
+  // 3: the model, more measures and shapes of a body, chosen styles, more rack categories. Again nothing to convert: lib/body.ts reads older bodies as they are.
+  key: "library", version: 3, pick: pickLibrary, parse: parseLibrary, restore: (d) => d, merge: mergeLibrary, share: true,
 });
 
 /** Every picture one thing points at. */

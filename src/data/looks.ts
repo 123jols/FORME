@@ -1,4 +1,5 @@
 import type { AppearanceId, FabricId, FitId, Occasion, Outfit, OutfitItem, PoseId } from "@/contracts";
+import { runwayLook } from "./runway";
 
 const AT = "2026-01-01T00:00:00.000Z";
 const piece = (garmentId: string, colorId: string, fabric: FabricId, fit: FitId, controls: Record<string, number> = {}): OutfitItem =>
@@ -58,4 +59,4 @@ export const GREEN_33: Outfit = {
   pose: "rear", appearance: "porcelain", tags: ["streetwear", "football", "wide leg"], occasions: ["daily"], createdAt: AT, updatedAt: AT,
 };
 /** Everything that ships with the app, listed or not. */
-export const builtInLook = (id: string): Outfit | undefined => STARTER_LOOKS.find((l) => l.id === id) ?? (id === GREEN_33.id ? GREEN_33 : undefined);
+export const builtInLook = (id: string): Outfit | undefined => STARTER_LOOKS.find((l) => l.id === id) ?? (id === GREEN_33.id ? GREEN_33 : undefined) ?? runwayLook(id)?.outfit;

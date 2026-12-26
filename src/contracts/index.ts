@@ -27,11 +27,37 @@ export interface BodyMeasurements {
   /** 0 masculine, 0.5 neutral, 1 feminine */ proportion: number;
 }
 export type MeasurementKey = keyof BodyMeasurements;
-export type SilhouetteId = "slim" | "regular" | "athletic" | "broad" | "curvy" | "plus" | "custom";
+/**
+ * Measures a person may add. In centimetres unless said otherwise. A missing one was never set: the body decides. They are only ever stored when set,
+ * so an older body keeps exactly the shape it had.
+ */
+export type ExtraMeasure =
+  | /** Below the bust, all around. */ "underbust" | /** Under the arms, above the bust. */ "upperChest" | "upperArm" | "forearm" | "wrist"
+  | /** Floor to the narrowest part of the waist. */ "waistHeight" | /** Around the belly, halfway between waist and hips. */ "abdomen" | /** Around the hip bones. */ "highHip"
+  | "knee" | "ankle" | /** Heel to toe. When set it goes before `shoe`. */ "footLength"
+  /** The next four are 0..1, and 0.5 is the model's own: slope level to steep, volume upper to lower body, muscle soft to defined, posture relaxed to upright. */
+  | "shoulderSlope" | "volumeBalance" | "muscularity" | "posture";
+/** Other names for something that is stored elsewhere: bust is `chest` (the same tape), legToTorso is `leg` divided by `torso`. Never stored under these names. */
+export type MeasureAlias = "bust" | "legToTorso";
+export type StoredMeasure = MeasurementKey | ExtraMeasure;
+/** Everything that can be shown and set. Read a value with bodyValue in lib/body.ts. */
+export type BodyKey = StoredMeasure | MeasureAlias;
+export type BodyShape = BodyMeasurements & Partial<Record<ExtraMeasure, number>>;
+/** The mannequin someone starts from. A geometry, not a statement about the person: never ask for it as gender, never limit clothes or styles by it. */
+export type BodyModel = "female" | "male" | "neutral";
+export type BodyRegion = "overview" | "upper" | "waist" | "hips" | "legs" | "posture";
+export type SilhouetteId =
+  | "slim" | "regular" | "athletic" | "broad" | "curvy" | "plus" | "custom"
+  | "petite" | "hourglass" | "pear" | "apple" | "rectangle" | "inverted" | "muscular" | "stocky" | "straight" | "relaxed" | "soft";
+/** Private: kept on the device and in the person's own account, never part of a shared look. */
 export interface BodyProfile {
-  id: string; name: string; silhouette: SilhouetteId; measurements: BodyMeasurements;
-  /** Keys the user set directly; the rest are estimated from height and weight. */
-  overrides: MeasurementKey[]; finish: MannequinFinish; updatedAt: string;
+  id: string; name: string; silhouette: SilhouetteId; measurements: BodyShape;
+  /** Keys the user set directly; the rest are estimated from height and weight. With a `model`, height and weight are listed too once they were set. */
+  overrides: StoredMeasure[]; finish: MannequinFinish; updatedAt: string;
+  /** Missing on bodies from before the choice. Read it with modelOf in lib/body.ts. */ model?: BodyModel;
+  preferredFit?: FitId;
+  /** How this body likes to be shown. Never applied to the outfit by switching to it. */ pose?: PoseId; camera?: CameraSettings; view?: ViewId;
+  /** Looks that belong to this body. An id may point to a look that was removed since. */ lookIds?: string[];
 }
 
 export interface GarmentColor { id: string; name: string; hex: string }
@@ -102,7 +128,7 @@ export interface ClosetItem {
   /** Set only when the user put the category right. Read it with rackCategoryOf in lib/rack.ts. */ rackCategory?: ClothesCategory;
 }
 /** THE RACK (docs/RACK_PLAN.md). */
-export type ClothesCategory = "shirts" | "pants" | "hoodies" | "jackets" | "shorts" | "dresses" | "shoes" | "accessories";
+export type ClothesCategory = "shirts" | "pants" | "hoodies" | "jackets" | "shorts" | "dresses" | "shoes" | "accessories" | "blouses" | /** also shown under pants */ "jeans" | "skirts" | "bags";
 export type RackCategory = "all" | ClothesCategory | "outfits" | "favorites";
 export interface RackPiece {
   /** ClosetItem id; "sample:<garmentId>" for sample clothes. */ id: string; /** null for sample clothes */ thing: ClosetItem | null; name: string; slot: Slot; category: ClothesCategory;
@@ -259,12 +285,24 @@ export interface WishlistItem {
   /** Typed in by the user, never fetched or guessed. */ pricePHP?: number;
   note?: string; bought: boolean; createdAt: string; updatedAt?: string;
 }
+/** Names and meaning: src/data/styles.ts. */
+export type StyleTagId =
+  | "streetwear" | "japanese-minimalism" | "korean-casual" | "quiet-luxury" | "old-money" | "clean-girl" | "y2k" | "vintage" | "soft-feminine" | "sporty" | "formal" | "smart-casual"
+  | "university" | "tropical" | "minimalist" | "oversized" | "japanese-streetwear" | "coquette" | "elegant" | "business-casual";
 /** What the user told us directly. Observations are derived in lib/style-dna.ts and never stored here. */
 export interface StylePreferences {
   likedColors: string[]; avoidedColors: string[]; fits: FitId[]; fabrics: FabricId[]; occasions: Occasion[]; notes: string;
+  /** Chosen by the person, several at once. Never derived from the body. */ styles?: StyleTagId[]; /** Their own words for a style. */ customStyles?: string[];
   /** Actions before this moment are ignored by Style DNA. */ resetAt?: string;
 }
 export interface TasteEvent { lookId: string; at: string; outfit: Outfit }
+/** The six steps of docs/ONBOARDING_PLAN.md: account, mannequin, silhouette, measurements, style, first look. */
+export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6;
+/** How far signup is. Never a name, address, password, measure or style: the body is the BodyProfile, the styles are in StylePreferences. Read it with onboardingAt in lib/onboarding.ts. */
+export interface OnboardingProgress {
+  /** To open next. */ step: OnboardingStep; skipped?: number[]; /** The look behind "Get Started". A style hint only: never used to guess a mannequin or a body. */ lookId?: string;
+  /** Set when it was finished or left for good. */ doneAt?: string; updatedAt: string;
+}
 /** Everything that belongs to one person. Guest migration, sync and data export carry this. */
 export interface LibraryData {
   looks: SavedLook[]; collections: Collection[]; closet: ClosetItem[]; wishlist: WishlistItem[];
@@ -272,6 +310,7 @@ export interface LibraryData {
   preferences: StylePreferences; liked: TasteEvent[]; dismissed: TasteEvent[];
   /** id -> ISO time of deletion, so sync does not resurrect what was removed. */ deleted: Record<string, string>;
   /** The furniture of My Wardrobe. Missing until the user changes it; read it with layoutOf in lib/closet-space.ts. */ layout?: WardrobeLayout;
+  /** Missing until signup or guest setup begins. */ onboarding?: OnboardingProgress;
 }
 
 /** THE WARDROBE (docs/WARDROBE_PLAN.md). "hoodie" is every garment tagged `hoodie`; hoodies stay in their slot's rail too. */

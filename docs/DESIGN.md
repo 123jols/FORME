@@ -2,6 +2,7 @@
 
 A quiet room with one dressed figure in it. The clothes are the colour, the interface is ink on paper.
 Before adding anything, ask what breaks without it.
+Opening, sign in and signup: `docs/RUNWAY_DESIGN.md`.
 
 ## Set-up
 - `<html className={fontVariables} data-appearance="porcelain">`, `fontVariables` from `@/app/fonts`. Page CSS imports `src/app/globals.css` only.

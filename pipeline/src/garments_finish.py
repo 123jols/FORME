@@ -84,7 +84,7 @@ class Garment:
         T = np.r_[T, np.c_[rim, r1, np.roll(r1, -1)], np.c_[rim, np.roll(r1, -1), np.roll(rim, -1)]]
         s.parts.append(Part(slot, X, np.r_[uv, uv[rim]], T, s.fresh(a*b + m), np.r_[np.full(a*b, col), np.full(m, .8*col)])); s.parts[-1].pan = np.full(a*b + m, panel)
         c = uv.mean(0); R = uv[rim]; tg = np.roll(R, -1, 0) - np.roll(R, 1, 0); n = np.c_[-tg[:, 1], tg[:, 0]]; n /= np.linalg.norm(n, axis=1, keepdims=True); n *= 1 if ((c - R)*n).sum(1).mean() > 0 else -1
-        for o in stitch or (): Q = R + n*o; s.ribbon(panel, np.r_[Q, Q[:1]], lift=lift + .0006, step=.008)
+        for o in stitch or (): Q = R + n*o; s.ribbon(panel, np.r_[Q, Q[:1]], lift=np.max(lift) + .0006, step=.008)
     def applique(s, panel, ring, slot, lift=.0010, h=.0095, stitch=(.0024,)):
         """A piece of cloth of any outline sewn flat onto a panel, such as a number. ring: counterclockwise corners in pattern metres."""
         from garments_pattern import mesh_panel, resample
@@ -109,6 +109,13 @@ def bind(B, X, N, T, nw):
     idx = np.c_[B.f[j], np.zeros(len(j), int)]; wt = np.c_[b, np.zeros(len(j))]; w = np.einsum('nk,nkj->nj', b, B.w[B.f[j]])
     for _ in range(14): w = .4*w + .6*(A @ w)
     o = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, o, 1); return idx, wt, o, ww/ww.sum(1, keepdims=True)
+
+def elbows(B, X, ji, jw, sleeve, at=(-.065, .005)):
+    """A wide sleeve that ends just below the elbow turns with the forearm from a little above the joint on. Smoothed weights lag there, and a bent forearm comes through its front."""
+    W = np.zeros((len(X), len(B.names))); np.put_along_axis(W, ji, jw, 1); side = np.where(X[:, 0] > 0, 'l', 'r')
+    for s in 'lr':
+        u, l = B.j['upperarm_' + s], B.j['lowerarm_' + s]; e, h = B.J[l], B.J[B.j['hand_' + s]]; t = np.clip(((X - e) @ ((h - e)/np.linalg.norm(h - e)) - at[0])/(at[1] - at[0]), 0, 1); m = sleeve & (side == s); arm = W[:, u] + W[:, l]; w = np.maximum(W[:, l], arm*t*t*(3 - 2*t)); W[m, u] = (arm - w)[m]; W[m, l] = w[m]
+    o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); return o, w/w.sum(1, keepdims=True)
 
 def hides(B, states, rays=40, spread=1.15, rings=2):
     """Body vertices from which no outward ray escapes in any state, then eroded. A narrow spread tells what covers cloth, a wide one what covers skin."""
@@ -142,7 +149,7 @@ def export(gid, g, B, tint=None, looks=None, rigid=False, layout=None):
     """looks: material name -> `look` extras (see src/three/garments/materials.ts). rigid: hard goods, never inflated. layout: garments_atlas.Layout, for photos and prints."""
     """Writes <id>.glb and <id>.hides.bin. tint(uv, part) may return extra per-vertex brightness."""
     out = os.path.join(ASSETS, 'garments'); os.makedirs(out, exist_ok=True); base = 'regular'
-    P0 = g.W[base]; N0 = g.N[base]; idx, wt, ji, jw = bind(B, P0, N0, g.sew.T, len(P0)); near = cKDTree(P0)
+    P0 = g.W[base]; N0 = g.N[base]; idx, wt, ji, jw = bind(B, P0, N0, g.sew.T, len(P0)); near = cKDTree(P0); ji, jw = elbows(B, P0, ji, jw, np.isin(np.arange(len(P0)), g.elbow)) if getattr(g, 'elbow', None) is not None else (ji, jw)
     ao = shade(P0, g.sew.T, N0, B.mesh); turned = np.unique(np.concatenate([p.weld[(p.lined < .5) & (p.weld < len(P0))] for p in g.parts])) if any((p.lined < .5).any() for p in g.parts) else []
     if len(turned): ao[turned] = np.maximum(ao, shade(P0, g.sew.T, -N0, B.mesh))[turned]      # a folded collar shows its other side
     A = averager(g.sew.T, len(P0)); ao = .5*ao + .5*(A @ ao)

@@ -1,10 +1,10 @@
 /* FORME service worker. Caches the app shell and the public assets a visitor has used.
    Never caches: /api, shared or public profile pages, signed media, anything cross-origin, anything but GET.
    Share to FORME (POST /share from the app list of the phone) is kept here until the page has read it: src/lib/share.ts. */
-const VERSION = "v3";
+const VERSION = "v4";
 const SHELL = `forme-shell-${VERSION}`;
 const ASSETS = "forme-assets-v1";
-const PAGES = ["/", "/lookbook", "/profile", "/body", "/compare", "/discover", "/breakdown", "/photoshoot", "/calendar", "/pack", "/budget", "/wishlist", "/style-dna", "/settings", "/import", "/offline"];
+const PAGES = ["/", "/wardrobe", "/studio", "/lookbook", "/profile", "/body", "/compare", "/discover", "/breakdown", "/photoshoot", "/calendar", "/pack", "/budget", "/wishlist", "/style-dna", "/settings", "/import", "/offline"];
 const PRIVATE = /^\/(api|s|u|auth)(\/|$)/;
 const ASSET_LIMIT = 220;
 // Shared with src/lib/share.ts.

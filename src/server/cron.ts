@@ -22,6 +22,7 @@ export async function upkeep(): Promise<{ jobs: number; garments: number; files:
       and not exists (select 1 from public.posts x where x.user_id = m.user_id and x.image_path = m.path)`);
     const [{ local }] = await q<{ local: boolean }>("select to_regclass('auth.local_sessions') is not null as local");
     if (local) await q("delete from auth.local_sessions where expires_at < now()");
+    if (local) await q("delete from auth.local_links where expires_at < now()");
     return syncCatalogue(q);
   });
   return { garments, jobs: await runDue(), files: await emptyTrash() };

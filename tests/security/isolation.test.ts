@@ -12,7 +12,7 @@ import { enqueue } from "@/server/jobs";
 const ORIGIN = "http://forme.test", API = join(import.meta.dirname, "..", "..", "src", "app", "api");
 /** Routes a visitor may use. Everything else must answer 401 without a session. */
 const OPEN = new Set([
-  "GET auth/session", "POST auth/sign-in", "POST auth/sign-up", "POST auth/sign-out", "POST auth/password", "GET auth/confirm", "GET cron", "GET media/[...path]", "GET shared/[token]",
+  "GET auth/session", "POST auth/sign-in", "POST auth/sign-up", "POST auth/sign-out", "POST auth/password", "GET auth/confirm", "POST auth/verify", "POST auth/service", "GET auth/callback", "GET auth/dev-mail", "GET cron", "GET media/[...path]", "GET shared/[token]",
   "GET posts", "GET posts/[id]", "GET posts/[id]/comments", "GET people/[who]", "GET jobs", "GET jobs/[id]", "POST jobs/[id]", "DELETE jobs/[id]",
   // Shop to Closet works for guests: limited per address, and pictures only through links this server signed.
   "GET shop/image", "POST shop/link",
@@ -40,7 +40,10 @@ async function call(name: string, c: Call = {}): Promise<Response> {
 async function person(email: string) {
   const r = await call("POST auth/sign-up", { body: { email, password: "a long password" } });
   expect(r.status).toBe(200);
-  return { cookie: r.headers.getSetCookie()[0].split(";")[0], id: ((await r.json()) as { user: { id: string } }).user.id };
+  const { mails } = (await (await call("GET auth/dev-mail", { query: `?email=${email}` })).json()) as { mails: { link: string }[] };
+  const signedUp = r.headers.getSetCookie()[0].split(";")[0], opened = await call("GET auth/confirm", { cookie: signedUp, query: new URL(mails[0].link).search });
+  const cookie = opened.headers.getSetCookie().find((c) => c.startsWith("forme_session="))!.split(";")[0];
+  return { cookie, id: ((await (await call("GET auth/session", { cookie })).json()) as { user: { id: string } }).user.id };
 }
 
 const now = "2026-06-01T00:00:00.000Z", SECRET = "ana-only";

@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { enterOverlay, leaveOverlay } from "@/components/shell/overlay-url";
 import { useRotation } from "@/state";
 
-/** /?looks=all, or a collection id. `at` is the look to start with. */
-export const rotationUrl = (collection = "all", at?: string) => `/?looks=${encodeURIComponent(collection)}${at ? `&at=${encodeURIComponent(at)}` : ""}`;
+/** /wardrobe?looks=all, or a collection id. `at` is the look to start with. */
+export const rotationUrl = (collection = "all", at?: string) => `/wardrobe?looks=${encodeURIComponent(collection)}${at ? `&at=${encodeURIComponent(at)}` : ""}`;
 export function openRotation() { useRotation.getState().openAt(); enterOverlay(rotationUrl(), false); }
 export function closeRotation() { useRotation.getState().close(); leaveOverlay(); }
 

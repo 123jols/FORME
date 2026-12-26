@@ -51,13 +51,15 @@ export function drape(o: DrapeInput): void {
     A.push(a); B.push(b); L.push(size(a, b)); K.push(1);
     if (tips.length === 2 && !(o.sewn[a] && o.sewn[b])) { A.push(tips[0]); B.push(tips[1]); L.push(size(tips[0], tips[1])); K.push(o.stiff); }
   }
-  const a = Uint32Array.from(A), b = Uint32Array.from(B), rest = Float32Array.from(L), give = Float32Array.from(K), m = a.length, G = 0.0007; // lighter than real, so that a few rounds are enough to carry the weight
+  const a = Uint32Array.from(A), b = Uint32Array.from(B), rest = Float32Array.from(L), give = Float32Array.from(K), m = a.length, G = 0.0002; // far lighter than real: heavier, and the few rounds cannot carry the weight up to the shoulder, whose seam is then pulled to more than twice its length
   for (let s = 0; s < o.steps; s++) {
+    // Held while it falls, then let go bit by bit, so that what was pulled long at the start can draw together.
+    const grip = Math.max(0, Math.min(1, (o.steps * 0.8 - s) / (o.steps * 0.5))), rounds = s > o.steps * 0.5 ? 10 : 4;
     // Air and weave take most of the speed, so it comes to rest instead of swinging.
     before.set(p);
     for (let i = 0; i < n * 3; i++) { const v = (p[i] - was[i]) * 0.85; was[i] = p[i]; p[i] += Math.max(-0.012, Math.min(0.012, v)) - (i % 3 === 1 ? G : 0); }
-    if (o.hold) for (let i = 0; i < n; i++) { const h = o.hold[i]; if (h) for (let k = i * 3; k < i * 3 + 3; k++) p[k] += (home[k] - p[k]) * h; }
-    for (let r = 0; r < 4; r++) for (let q = 0; q < m; q++) {
+    if (o.hold && grip) for (let i = 0; i < n; i++) { const h = o.hold[i] * grip; if (h) for (let k = i * 3; k < i * 3 + 3; k++) p[k] += (home[k] - p[k]) * h; }
+    for (let r = 0; r < rounds; r++) for (let q = 0; q < m; q++) {
       const e = r % 2 ? m - 1 - q : q, i = a[e] * 3, j = b[e] * 3, x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-9;
       // Across a fold cloth only resists being folded, never being flat.
       const k = give[e] < 1 && l > rest[e] ? 0 : (give[e] * 0.5 * (l - rest[e])) / l;
@@ -72,7 +74,9 @@ export function drape(o: DrapeInput): void {
       p[q] += N[c] * push; p[q + 1] += N[c + 1] * push; p[q + 2] += N[c + 2] * push;
       // Cloth clings where it lies on: most of the way it slid along the skin is taken back.
       const mx = p[q] - before[q], my = p[q + 1] - before[q + 1], mz = p[q + 2] - before[q + 2], away = mx * N[c] + my * N[c + 1] + mz * N[c + 2];
-      p[q] -= (mx - away * N[c]) * 0.5; p[q + 1] -= (my - away * N[c + 1]) * 0.5; p[q + 2] -= (mz - away * N[c + 2]) * 0.5;
+      // Not at the end: held by the skin at both sides, an edge over the shoulder would stay long.
+      const cling = 0.5 * Math.max(0.3, grip);
+      p[q] -= (mx - away * N[c]) * cling; p[q + 1] -= (my - away * N[c + 1]) * cling; p[q + 2] -= (mz - away * N[c + 2]) * cling;
       for (let k = q; k < q + 3; k++) was[k] += (p[k] - was[k]) * 0.85;
     }
   }

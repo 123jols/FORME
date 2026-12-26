@@ -50,3 +50,19 @@ it("chrome over the white studio's floor stays readable", () => {
   const t = block("porcelain");
   for (const name of ["ink", "ink-soft", "muted", "accent"]) expect(contrast(rgb(t[name]), rgb("#d8d8d8")), name).toBeGreaterThanOrEqual(4.5);
 });
+
+describe("runway looks", () => {
+  const t = block("porcelain");
+  const look = (n: number, part: string) => {
+    const hex = css.match(new RegExp(`--look-${n}-${part}:\\s*(#[0-9a-f]{6});`))?.[1];
+    if (!hex) throw new Error(`missing look ${n} ${part}`);
+    return rgb(hex);
+  };
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])("controls keep their contrast on look %i, and half way to the next", (n) => {
+    const next = (n % 9) + 1;
+    for (const part of ["wall", "floor"]) for (const ground of [look(n, part), mix(look(n, part), look(next, part), 0.5)]) {
+      for (const name of ["ink", "ink-soft", "muted", "danger"]) expect(contrast(rgb(t[name]), ground), `${name} on ${part}`).toBeGreaterThanOrEqual(4.5);
+      for (const name of ["line-strong", "focus"]) expect(contrast(rgb(t[name]), ground), `${name} on ${part}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

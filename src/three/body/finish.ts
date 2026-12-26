@@ -22,7 +22,8 @@ export function createFinish(cuts: Cuts): MeshPhysicalMaterial {
     s.vertexShader = `varying vec3 vRest;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = position;");
     s.fragmentShader = `uniform vec4 cutL, cutR; varying vec3 vRest;\n${s.fragmentShader}`.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       vec4 cut = vRest.x > 0.0 ? cutL : cutR;
-      if (dot(vRest, cut.xyz) > cut.w) discard;`);
+      float past = dot(vRest, cut.xyz) - cut.w; // a hand's length only: the plane goes on through the shin and the foot, which shorts leave bare
+      if (past > 0.0 && past < 0.2) discard;`);
   };
   return m;
 }

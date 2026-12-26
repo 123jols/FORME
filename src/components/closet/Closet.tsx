@@ -55,14 +55,14 @@ export function Closet() {
             <>
               <FilterBar items={closet} value={filters} onChange={setFilters} />
               <div className="pt-8">{items.length === 1 && view === "editorial" ? (
-                <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_minmax(300px,440px)] md:gap-20"><PieceImage item={items[0]} className="h-[52vh] w-full md:h-[72vh]" /><section aria-label={items[0].name}><h2 className="pb-5 font-display text-title">{items[0].name}</h2><ItemDetail key={items[0].id} item={items[0]} onClose={() => undefined} onWear={() => router.push("/")} /></section></div>
+                <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_minmax(300px,440px)] md:gap-20"><PieceImage item={items[0]} className="h-[52vh] w-full md:h-[72vh]" /><section aria-label={items[0].name}><h2 className="pb-5 font-display text-title">{items[0].name}</h2><ItemDetail key={items[0].id} item={items[0]} onClose={() => undefined} onWear={() => router.push("/studio")} /></section></div>
               ) : items.length ? <Shown items={items} onOpen={setOpen} /> : <p className="text-ink-soft">No piece matches. <button type="button" className="underline underline-offset-4" onClick={() => { setFilters({}); setShow("all"); }}>Clear the filters</button></p>}</div>
             </>
           )}
         </>
       )}
       <Dialog open={open === "new" || !!item} onClose={() => setOpen(null)} title={item?.name ?? "Add a piece"}>
-        {item ? <ItemDetail key={item.id} item={item} onClose={() => setOpen(null)} onWear={() => router.push("/")} /> : <ClosetForm onDone={() => setOpen(null)} />}
+        {item ? <ItemDetail key={item.id} item={item} onClose={() => setOpen(null)} onWear={() => router.push("/studio")} /> : <ClosetForm onDone={() => setOpen(null)} />}
       </Dialog>
     </main>
   );

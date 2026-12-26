@@ -74,8 +74,10 @@ async function saveSettings(q: Q, s: SyncSettings, cursor: number): Promise<bool
   const p = s.preferences, list = (n: number) => `array(select jsonb_array_elements_text($${n}::text::jsonb))`;
   await q(`update public.user_settings set active_profile_id = $1, liked_colors = ${list(2)}, avoided_colors = ${list(3)}, fits = ${list(4)}, fabrics = ${list(5)}, occasions = ${list(6)},
       notes = $7, style_reset_at = $8::text::timestamptz, collection_order = ${list(9)}, recent = $10::text::jsonb, fit_memory = $11::text::jsonb,
-      wearing = coalesce(nullif($12::text::jsonb, 'null'::jsonb), wearing) where user_id = auth.uid()`,
-    [s.activeProfileId, json(p.likedColors), json(p.avoidedColors), json(p.fits), json(p.fabrics), json(p.occasions), p.notes, isoTime(p.resetAt), json(s.collectionOrder), json(s.recent), json(s.memory), json(s.wearing ?? null)]);
+      wearing = coalesce(nullif($12::text::jsonb, 'null'::jsonb), wearing),
+      styles = nullif($13::text::jsonb, 'null'::jsonb), custom_styles = nullif($14::text::jsonb, 'null'::jsonb), onboarding = coalesce(nullif($15::text::jsonb, 'null'::jsonb), onboarding) where user_id = auth.uid()`,
+    [s.activeProfileId, json(p.likedColors), json(p.avoidedColors), json(p.fits), json(p.fabrics), json(p.occasions), p.notes, isoTime(p.resetAt), json(s.collectionOrder), json(s.recent), json(s.memory), json(s.wearing ?? null),
+      json(p.styles ?? null), json(p.customStyles ?? null), json(s.onboarding ?? null)]);
   // A device that never touched the furniture sends none. That must not take the stored one away.
   if (s.layout) {
     const { finish, remindAfterDays, units, updatedAt, preferred } = s.layout;
@@ -105,11 +107,12 @@ export async function loadSettings(q: Q): Promise<{ rev: number; settings: SyncS
     settings: {
       preferences: {
         likedColors: s.liked_colors, avoidedColors: s.avoided_colors, fits: s.fits, fabrics: s.fabrics, occasions: s.occasions, notes: s.notes, ...(resetAt ? { resetAt } : {}),
+        ...(s.styles ? { styles: s.styles } : {}), ...(s.custom_styles ? { customStyles: s.custom_styles } : {}),
       } as SyncSettings["preferences"],
       activeProfileId: s.active_profile_id as string | null, collectionOrder: s.collection_order as string[], favorites: row.favorites,
       recent: s.recent as SyncSettings["recent"], memory: s.fit_memory as SyncSettings["memory"],
       ...(row.layout ? { layout: { ...row.layout, updatedAt: isoTime(row.layout.updatedAt)!, preferred: row.layout.preferred ?? undefined } } : {}),
-      ...(s.wearing ? { wearing: s.wearing as Outfit } : {}),
+      ...(s.wearing ? { wearing: s.wearing as Outfit } : {}), ...(s.onboarding ? { onboarding: s.onboarding as SyncSettings["onboarding"] } : {}),
     },
   };
 }

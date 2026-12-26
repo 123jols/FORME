@@ -101,7 +101,7 @@ export const ENTITIES: Record<Kind, Entity> = {
   },
   profiles: {
     table: "body_profiles", schema: schemaOf(bodyProfileSchema), max: 100,
-    columns: { name: "text", silhouette: "text", finish: "text" },
+    columns: { name: "text", silhouette: "text", finish: "text", model: "text", preferred_fit: "text", pose: "text", view: "text", camera: "jsonb", look_ids: "text[]" },
     child: {
       table: "body_measurements", parent: "profile_id",
       insert: `insert into public.body_measurements (user_id, profile_id, key, value, overridden)

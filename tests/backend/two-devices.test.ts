@@ -42,8 +42,16 @@ async function send(jar: { cookie: string }, address: string, init: RequestInit 
   if (method !== "GET") headers.set("origin", ORIGIN);
   if (jar.cookie) headers.set("cookie", jar.cookie);
   const r = await (route.handlers[method] as Handler)(new Request(url, { ...init, method, headers }), { params: Promise.resolve(params) });
-  for (const c of r.headers.getSetCookie()) { const [pair] = c.split(";"); jar.cookie = /max-age=0|1970/i.test(c) || pair.endsWith("=") ? "" : pair; }
+  const all = new Map(jar.cookie.split("; ").filter(Boolean).map((c) => [c.split("=")[0], c]));
+  for (const c of r.headers.getSetCookie()) { const [pair] = c.split(";"), name = pair.split("=")[0]; if (/max-age=0/i.test(c)) all.delete(name); else all.set(name, pair); }
+  jar.cookie = [...all.values()].join("; ");
   return r;
+}
+type Jar = { cookie: string };
+/** Opens the newest link sent to this address, in the browser with these cookies. */
+async function openMail(jar: Jar, to: string, kind = "email"): Promise<string> {
+  const { mails } = (await (await send({ cookie: "" }, `/api/auth/dev-mail?email=${encodeURIComponent(to)}`)).json()) as { mails: { kind: string; link?: string }[] };
+  return (await send(jar, mails.find((m) => m.kind === kind)!.link!)).headers.get("location")!;
 }
 /** One browser with its own storage and cookies. */
 class Browser {
@@ -65,6 +73,13 @@ class Browser {
     await vi.waitFor(() => { const { status, sync } = this.sync.useAccount.getState(); if (status === "unknown" || sync === "syncing") throw new Error("busy"); }, 5000);
     if (cookie) await this.sync.syncNow();
     return this;
+  }
+  /** Creates an account the way a person does: form, mail, link, and the page loads again. */
+  async join(to: string, name?: string): Promise<this> {
+    expect(await this.sync.signUp(to, PASSWORD, name)).toEqual({ user: null, needsConfirmation: true });
+    expect(await openMail(this.jar, to)).toContain("confirmed");
+    await this.state.flushAll();
+    return this.open();
   }
   get lib() { return this.state.useLibrary.getState(); }
   get outfit() { return this.state.useStudio.getState().outfit; }
@@ -107,7 +122,7 @@ describe("a person with two devices", () => {
     a.state.useLibrary.setState({ looks: [look("l1", T(6), { items: [wearPhoto(shirt.id), look("x").items[1]], view: "back" })] });
     a.state.useStudio.getState().applyItems([wearPhoto(shirt.id)], { ignoreLocks: true });
     const outfit = a.outfit;
-    await a.sync.signUp(mail, PASSWORD);
+    await a.join(mail);
     expect(a.sync.useAccount.getState()).toMatchObject({ sync: "idle", question: null, report: { waiting: 0, refused: 0, rejected: [] } });
     // The first device keeps its own copies.
     expect(a.lib.closet.find((c) => c.id === shirt.id)).toEqual(shirt);
@@ -141,6 +156,7 @@ describe("a person with two devices", () => {
 
     const ben = { cookie: "" }, visitor = { cookie: "" }, path = (got.image as { path: string }).path, json = { "content-type": "application/json" };
     expect((await send(ben, "/api/auth/sign-up", { method: "POST", headers: json, body: JSON.stringify({ email: `ben-${mail}`, password: PASSWORD }) })).status).toBe(200);
+    await openMail(ben, `ben-${mail}`);
     for (const who of [ben, visitor]) {
       expect((await send(who, `/api/media/${path}`)).status).toBe(404);
       expect((await send(who, `/api/media/${path}?exp=9999999999&sig=AAAA`)).status).toBe(404);
@@ -156,7 +172,7 @@ describe("a person with two devices", () => {
     const a = await new Browser().open(), shirt = await photoShirt(a), json = { "content-type": "application/json" };
     a.add(shirt);
     a.state.useLibrary.setState({ looks: [look("mixed", T(6), { items: [wearPhoto(shirt.id), look("x").items[1]] }), look("own", T(6), { items: [wearPhoto(shirt.id)] })] });
-    await a.sync.signUp(mail, PASSWORD);
+    await a.join(mail);
     const post = (to: string, body: object, method = "POST") => send(a.jar, to, { method, headers: json, body: JSON.stringify(body) });
     const { token } = (await (await post("/api/share", { kind: "look", id: "mixed" })).json()) as { token: string };
     const seen = await (await send({ cookie: "" }, `/api/shared/${token}`)).text();
@@ -178,7 +194,7 @@ describe("a guest and an account", () => {
   it("joins an account once, however often it is sent, and test pieces are not doubled", async () => {
     const a = await new Browser().open();
     a.add(owned("a-tee", { sample: "white-tee", createdAt: T(1) }), await photoShirt(a));
-    await a.sync.signUp(mail, PASSWORD);
+    await a.join(mail);
     await a.sync.syncNow(); await a.open();
 
     const g = await new Browser().open();
@@ -200,7 +216,7 @@ describe("a guest and an account", () => {
     const a = await new Browser().open(), shirt = await photoShirt(a);
     a.add(shirt);
     a.state.useStudio.getState().applyItems([wearPhoto(shirt.id)], { ignoreLocks: true });
-    await a.sync.signUp(mail, PASSWORD);
+    await a.join(mail);
     // A change made just before leaving still goes to the account.
     a.add(owned("last-minute"));
     await a.sync.signOut();
@@ -209,7 +225,7 @@ describe("a guest and an account", () => {
     await a.open();
     expect(a.lib.closet).toEqual([]);
     expect(a.outfit).toEqual(DEFAULT_LOOK);
-    await a.sync.signUp(`next-${mail}`, PASSWORD);
+    await a.join(`next-${mail}`);
     expect(a.sync.useAccount.getState().question).toBeNull();
     expect([a.lib.closet, a.outfit]).toEqual([[], DEFAULT_LOOK]);
 
@@ -221,18 +237,115 @@ describe("a guest and an account", () => {
   it("keeps what the account could not store, and never gives it to the next account", async () => {
     const a = await new Browser().open();
     a.add(owned("broken", { createdAt: "not a date" }));
-    await a.sync.signUp(mail, PASSWORD);
+    await a.join(mail);
     await a.sync.signOut();
     expect(a.reloads).toBe(0);
     expect(a.sync.useAccount.getState().message).toContain("stay in this browser");
     await a.open();
     expect(a.lib.closet.map((c) => c.id)).toEqual(["broken"]);
-    await a.sync.signUp(`next-${mail}`, PASSWORD);
+    await a.join(`next-${mail}`);
     expect(a.sync.useAccount.getState().question).toBe("other-account");
     await a.sync.adoptAccountData();
     expect(a.reloads).toBe(1);
     await a.open();
     expect([a.lib.closet, a.outfit]).toEqual([[], DEFAULT_LOOK]);
+  }, 60_000);
+});
+
+describe("signup", () => {
+  it("carries a guest's body, styles, step, rack and look into the account, and to the next device", async () => {
+    const a = await new Browser().open(), shirt = await photoShirt(a);
+    a.add(shirt);
+    a.state.useLibrary.setState((s) => ({
+      looks: [look("l1", T(6), { items: [wearPhoto(shirt.id)] })], activeProfileId: "body",
+      profiles: [{ ...s.profiles[0], id: "body", name: "Me", model: "female", silhouette: "hourglass", preferredFit: "relaxed", pose: "relaxed", view: "side", lookIds: ["l1"], overrides: ["height", "wrist"], updatedAt: T(7),
+        measurements: { ...s.profiles[0].measurements, height: 160, wrist: 15, posture: 0.6 } }],
+      preferences: { ...s.preferences, fits: ["oversized"], styles: ["y2k", "sporty"], customStyles: ["harbour"] }, onboarding: { step: 4, lookId: "starter-002", updatedAt: T(8) },
+    }));
+    const { profiles, preferences, onboarding } = a.lib;
+    await a.join(mail, "Ana");
+    expect(a.sync.useAccount.getState()).toMatchObject({ question: null, user: { name: "Ana" } });
+    const b = await new Browser().open();
+    await b.sync.signIn(mail, PASSWORD);
+    for (const d of [a, b]) {
+      expect(d.lib.profiles.find((p) => p.id === "body")).toEqual(profiles[0]);
+      expect(d.lib).toMatchObject({ activeProfileId: "body", preferences, onboarding });
+      expect(d.lib.closet.map((c) => c.id)).toEqual([shirt.id]);
+      expect(d.lib.looks.map((l) => l.id)).toEqual(["l1"]);
+    }
+    // Finished there is finished here, even when this device writes an older step later.
+    b.state.useLibrary.setState({ onboarding: { step: 6, doneAt: T(20), updatedAt: T(20) } });
+    a.state.useLibrary.setState({ onboarding: { step: 5, updatedAt: T(30) } });
+    await b.sync.syncNow(); await a.open();
+    expect(a.lib.onboarding?.doneAt).toBe(T(20));
+    const kept = JSON.stringify([...(await systemTx((q) => q("select onboarding from public.user_settings where onboarding is not null"))), ...(await a.kept())]);
+    expect(kept).not.toContain(PASSWORD);
+  }, 60_000);
+
+  it("keeps only the fields of the step, whatever a client sends along", async () => {
+    const a = await new Browser().open();
+    await a.join(mail);
+    a.state.useLibrary.setState({ onboarding: { step: 2, updatedAt: T(1), password: "secret-thing", weight: 63 } as never });
+    await a.sync.syncNow();
+    expect(await systemTx((q) => q("select s.onboarding from public.user_settings s join auth.users u on u.id = s.user_id where u.email = $1", [mail]))).toEqual([{ onboarding: { step: 2, updatedAt: T(1) } }]);
+  }, 60_000);
+
+  it("does not ask twice, and leaves another account's data alone", async () => {
+    const a = await new Browser().open();
+    a.add(owned("mine"));
+    const [x, y] = [a.sync.signUp(mail, PASSWORD), a.sync.signUp(mail, PASSWORD)];
+    expect(x).toBe(y);
+    await x;
+    const { mails } = (await (await send({ cookie: "" }, `/api/auth/dev-mail?email=${mail}`)).json()) as { mails: unknown[] };
+    expect(mails).toHaveLength(1);
+    // Somebody else signs in first, in the same browser.
+    const other = await new Browser().open();
+    await other.join(`other-${mail}`);
+    await a.sync.signIn(`other-${mail}`, PASSWORD);
+    expect(a.sync.useAccount.getState().question).toBe("guest-data");
+  }, 60_000);
+
+  it("never writes one person's things into another's account from a tab that was left open", async () => {
+    const a = await new Browser().open();
+    await a.join(mail);
+    const b = await new Browser().open();
+    await b.join(`other-${mail}`);
+    // Somebody else signed in in another tab: the cookie changed, this page did not notice yet.
+    await a.open();
+    a.add({ ...(await photoShirt(a)), name: "Hers alone" });
+    a.jar.cookie = b.jar.cookie;
+    await a.sync.syncNow();
+    await vi.waitFor(() => expect(a.sync.useAccount.getState().question).toBe("other-account"));
+    expect(await systemTx((q) => q("select 1 as n from public.closet_items i join auth.users u on u.id = i.user_id where u.email = $1", [`other-${mail}`]))).toEqual([]);
+    expect(await systemTx((q) => q("select 1 as n from public.media m join auth.users u on u.id = m.user_id where u.email = $1", [`other-${mail}`]))).toEqual([]);
+  }, 60_000);
+
+  it("keeps pictures of a deleted account in the browser that deleted it", async () => {
+    const a = await new Browser().open();
+    a.add(await photoShirt(a));
+    await a.join(mail);
+    const b = await new Browser().open();
+    await b.sync.signIn(mail, PASSWORD);
+    await expect(b.sync.deleteAccount("wrong password")).rejects.toMatchObject({ status: 403 });
+    await b.sync.deleteAccount(PASSWORD);
+    await b.open();
+    const [c] = b.lib.closet;
+    expect([c.image?.kind, c.photos?.back?.kind, c.photoCloth?.atlas.kind, c.product?.images[1].kind]).toEqual(Array(4).fill("idb"));
+    expect((await b.color(c.image))[2]).toBeGreaterThan(45);
+    expect(b.sync.useAccount.getState()).toMatchObject({ status: "guest", user: null });
+  }, 60_000);
+
+  it("says so when the session has ended, and where there is no server", async () => {
+    const a = await new Browser().open();
+    a.add(owned("mine"));
+    await a.join(mail);
+    a.jar.cookie = "";
+    await a.open();
+    expect(a.sync.useAccount.getState()).toMatchObject({ status: "guest", message: expect.stringContaining("session has ended") });
+    expect(a.lib.closet).toHaveLength(1);
+    vi.stubGlobal("fetch", async () => new Response("<html>", { status: 404 }));
+    await a.sync.refreshAccount();
+    expect(a.sync.useAccount.getState()).toMatchObject({ status: "unavailable", message: expect.stringContaining("no accounts") });
   }, 60_000);
 });
 

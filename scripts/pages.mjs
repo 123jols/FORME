@@ -1,4 +1,5 @@
 // node scripts/heavy.mjs cpu -- node scripts/pages.mjs     builds the GitHub Pages version into .pages/out; the app itself stays untouched
+// PAGES_FROM builds another checkout, such as a frozen release, with the packages of this one.
 // GitHub Pages only serves files, so the copy leaves out the API, the proxy, accounts, private links and offline support, and says so.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import { join, relative, sep } from "node:path";
 const root = join(import.meta.dirname, ".."), out = join(root, ".pages"), base = process.env.PAGES_BASE ?? "/FORME";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const f of ["src", "public", "tsconfig.json", "package.json"]) cpSync(join(root, f), join(out, f), { recursive: true });
+for (const f of ["src", "public", "tsconfig.json", "package.json"]) cpSync(join(process.env.PAGES_FROM ?? root, f), join(out, f), { recursive: true });
 const app = (p) => join(out, "src/app", p);
 for (const p of ["api", "share", "s", "u", "moderation", "stage-lab", "rack-lab", "shop-lab", "closet-lab"]) rmSync(app(p), { recursive: true, force: true });
 rmSync(join(out, "src/proxy.ts"));

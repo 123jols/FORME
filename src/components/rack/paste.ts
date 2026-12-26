@@ -16,9 +16,10 @@ export interface Known { name?: string; type?: string; slot?: Slot; size?: strin
 export interface Taking { picture: Blob; error: string | null; /** Bytes of a model that is being fetched, once. */ bytes: number | null }
 export const useTaking = create<{ now: Taking | null }>(() => ({ now: null }));
 
-const PLAIN: Record<ClothesCategory, { slot: Slot; type: string }> = {
+type Plain = { slot: Slot; type: string };
+const PLAIN: Record<ClothesCategory, Plain> & Record<string, Plain> = {
   shirts: { slot: "top", type: "shirt" }, hoodies: { slot: "top", type: "hoodie" }, dresses: { slot: "top", type: "dress" }, jackets: { slot: "outerwear", type: "jacket" },
-  pants: { slot: "bottom", type: "trousers" }, shorts: { slot: "bottom", type: "shorts" }, shoes: { slot: "shoes", type: "shoes" }, accessories: { slot: "accessory", type: "accessory" },
+  pants: { slot: "bottom", type: "trousers" }, shorts: { slot: "bottom", type: "shorts" }, blouses: { slot: "top", type: "blouse" }, jeans: { slot: "bottom", type: "jeans" }, skirts: { slot: "bottom", type: "skirt" }, bags: { slot: "accessory", type: "bag" }, shoes: { slot: "shoes", type: "shoes" }, accessories: { slot: "accessory", type: "accessory" },
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The rack that is open is the last hint when neither the picture nor the shop says what it is. */

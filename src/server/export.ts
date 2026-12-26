@@ -22,7 +22,7 @@ export async function personalData(q: Q, user: SessionUser) {
   const library = {
     looks: await all("looks"), collections: await all("collections"), closet: await all("closet"), wishlist: await all("wishlist"), calendar: await all("calendar"), wears: await all("wears"),
     profiles: profiles.length ? profiles : base.profiles, activeProfileId: settings?.activeProfileId ?? base.activeProfileId, preferences: settings?.preferences ?? base.preferences,
-    liked: verdict("liked"), dismissed: verdict("dismissed"), deleted: {}, ...(settings?.layout ? { layout: settings.layout } : {}),
+    liked: verdict("liked"), dismissed: verdict("dismissed"), deleted: {}, ...(settings?.layout ? { layout: settings.layout } : {}), ...(settings?.onboarding ? { onboarding: settings.onboarding } : {}),
   };
   const more: Record<string, unknown[]> = {};
   for (const [table, owner] of Object.entries(MORE)) more[table] = (await q<{ r: unknown }>(`select to_jsonb(t) as r from public.${table} t where t.${owner} = auth.uid()`)).map((x) => x.r);

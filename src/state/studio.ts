@@ -2,13 +2,13 @@
 import { create } from "zustand";
 import { z } from "zod";
 import type {
-  AppearanceId, BlobRef, BodyProfile, CameraSettings, GarmentDef, LightingSettings, LookSource, MannequinFinish, MeasurementKey, Outfit, OutfitItem,
+  AppearanceId, BlobRef, BodyKey, BodyModel, BodyProfile, CameraSettings, GarmentDef, LightingSettings, LookSource, MannequinFinish, Outfit, OutfitItem,
   OutfitVersion, PoseId, SavedLook, SceneId, SilhouetteId, StudioId, ViewId,
 } from "@/contracts";
 import { DEFAULT_PROFILE } from "@/data/body";
 import { builtInLook, DEFAULT_LOOK } from "@/data/looks";
 import { DEFAULT_CAMERA, DEFAULT_LIGHTING, STUDIOS } from "@/data/studio";
-import { resetBody, withMeasurement, withSilhouette, withoutOverride } from "@/lib/body";
+import { resetBody, sameBody, withMeasurement, withModel, withShape, withSilhouette, withoutOverride } from "@/lib/body";
 import { newId, nowIso } from "@/lib/id";
 import { applyKeepingLocked, itemsKey, moveLayer, normalizeItem, patchItem, sameItem, takeOff, wear, type GarmentIndex, type ItemPatch } from "@/lib/outfit";
 import { useGarmentStore } from "./garments";
@@ -41,9 +41,15 @@ export interface StudioState extends StudioData {
   setPose(p: PoseId): void; setAppearance(a: AppearanceId): void;
   setScene(s: SceneId | null): void; /** Appearance and set together, one undo step. */ setStudio(id: StudioId): void; setLighting(l: Partial<LightingSettings>): void; setCamera(c: Partial<CameraSettings>): void;
 
-  setMeasure(k: MeasurementKey, v: number): void; clearOverride(k: MeasurementKey): void;
-  setSilhouette(s: SilhouetteId): void; setFinish(f: MannequinFinish): void; resetBody(): void;
-  useProfile(p: BodyProfile): void;
+  // The body. Every action is one undo step and leaves clothes, looks and the outfit alone. Edits reach the active profile by themselves.
+  /** Female, male or neutral starting geometry. Measures the person set stay. */ chooseModel(m: BodyModel): void;
+  /** A starting shape of SHAPES[model]. Measures the person set stay. */ startFrom(s: SilhouetteId): void;
+  setMeasure(k: BodyKey, v: number): void; /** Back to the estimate. */ clearOverride(k: BodyKey): void;
+  /** For the older body panel; new screens use startFrom. */ setSilhouette(s: SilhouetteId): void; setFinish(f: MannequinFinish): void; resetBody(): void;
+  /** Preferred fit, pose, camera, view and linked looks of this body. */ setBodyDetails(p: Partial<Pick<BodyProfile, "preferredFit" | "pose" | "camera" | "view" | "lookIds">>): void;
+  /** Another saved body. Its pose and camera are not applied to the outfit. */ useProfile(p: BodyProfile): void;
+  /** Before and after. markBody() when My Body opens and after Save My Body. Lives until the page is closed. */ bodyBefore: BodyProfile | null; comparingBody: boolean;
+  markBody(): void; /** Shows the earlier body without changing anything. Read the body to draw with useShownBody(). */ compareBody(on: boolean): void;
 
   /** Around a continuous drag: every change in between becomes one undo step. */ begin(): void; commit(): void;
   /** Drop the changes made since begin(). */ cancel(): void;
@@ -86,9 +92,7 @@ export const useStudio = create<StudioState>((set, get) => {
   }, key);
   const body = (f: (b: BodyProfile) => BodyProfile, key?: string) => edit((d) => {
     const b = f(d.body);
-    const same = b.finish === d.body.finish && b.silhouette === d.body.silhouette && b.overrides.length === d.body.overrides.length &&
-      (Object.keys(b.measurements) as MeasurementKey[]).every((k) => b.measurements[k] === d.body.measurements[k]);
-    return same ? {} : { body: { ...b, updatedAt: nowIso() } };
+    return sameBody(b, d.body) ? {} : { body: { ...b, updatedAt: nowIso() } };
   }, key);
   function travel(from: "past" | "future", to: "past" | "future"): void {
     get().commit();
@@ -105,7 +109,7 @@ export const useStudio = create<StudioState>((set, get) => {
 
   return {
     ...FIRST, lookId: null, source: { kind: "starter", id: DEFAULT_LOOK.id }, baseline: fingerprint(FIRST), versions: [],
-    hydrated: false, selected: null, view: "front", past: [], future: [], dirty: false, gesture: null,
+    hydrated: false, selected: null, view: "front", past: [], future: [], dirty: false, gesture: null, bodyBefore: null, comparingBody: false,
 
     select: (selected) => set({ selected }),
     setView: (view) => set({ view }),
@@ -140,10 +144,15 @@ export const useStudio = create<StudioState>((set, get) => {
 
     setMeasure: (k, v) => body((b) => withMeasurement(b, k, v), `measure:${k}`),
     clearOverride: (k) => body((b) => withoutOverride(b, k)),
-    setSilhouette: (s) => body((b) => withSilhouette(b, s)),
+    chooseModel: (m) => body((b) => withModel(b, m)),
+    startFrom: (s) => body((b) => withShape(b, s)),
+    setSilhouette: (s) => body((b) => (b.model ? withShape(b, s) : withSilhouette(b, s))),
+    setBodyDetails: (p) => body((b) => ({ ...b, ...p })),
+    markBody: () => set((s) => ({ bodyBefore: s.body, comparingBody: false })),
+    compareBody: (on) => set((s) => ({ comparingBody: on && s.bodyBefore?.id === s.body.id })),
     setFinish: (finish) => body((b) => ({ ...b, finish })),
     resetBody: () => body(resetBody),
-    useProfile: (p) => edit(() => ({ body: p })),
+    useProfile: (p) => { edit(() => ({ body: p })); set({ comparingBody: false }); },
 
     begin: () => { if (!get().gesture) set({ gesture: docOf(get()) }); },
     commit() {
@@ -209,12 +218,16 @@ export const useStudio = create<StudioState>((set, get) => {
   };
 });
 
+/** The body to draw: the earlier one while it is compared. */
+export const useShownBody = (): BodyProfile => useStudio((s) => (s.comparingBody && s.bodyBefore?.id === s.body.id ? s.bodyBefore : s.body));
+
 const dataSchema = z.object({
   outfit: outfitSchema, body: bodyProfileSchema.catch(DEFAULT_PROFILE), scene: sceneSchema.nullable().catch(null), lighting: lightingSchema.catch(DEFAULT_LIGHTING),
   camera: cameraSchema.catch(DEFAULT_CAMERA), lookId: z.string().nullable().catch(null), source: z.unknown().optional(), baseline: z.string().catch(""), versions: z.array(z.unknown()).catch([]),
 });
 export const studioPersistence = persistStore<StudioState, StudioData>(useStudio, {
-  key: "studio", version: 1, delay: 250,
+  // 2: an older tab would replace a body whose shape it does not know with the default.
+  key: "studio", version: 2, delay: 250,
   pick: (s) => ({ ...docOf(s), lookId: s.lookId, source: s.source, baseline: s.baseline, versions: s.versions }),
   parse(raw) {
     const r = dataSchema.safeParse(raw);

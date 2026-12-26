@@ -15,7 +15,12 @@ export async function freshBackend(): Promise<() => Promise<void>> {
   await systemTx((q) => q("select 1"));
   return async () => { await closeDb(); rmSync(folder, { recursive: true, force: true }); };
 }
-export const newUser = async (name: string) => (await localAuth.signUp(new Request("http://forme.test/"), `${name}@example.com`, "a long password")).user!.id;
+/** An account whose address is confirmed. */
+export async function newUser(name: string): Promise<string> {
+  const { madeId } = await localAuth.signUp(new Request("http://forme.test/"), `${name}@example.com`, "a long password");
+  await systemTx((q) => q("update auth.users set email_confirmed_at = now() where id = $1", [madeId!]));
+  return madeId!;
+}
 
 export const T = (n: number) => new Date(Date.UTC(2026, 5, 1, 0, 0, n)).toISOString();
 export const look = (id: string, updated = T(0), p: Partial<SavedLook> = {}): SavedLook => ({

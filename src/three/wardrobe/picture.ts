@@ -2,9 +2,9 @@ import { Box3, DoubleSide, Group, Mesh, MeshPhysicalMaterial, PlaneGeometry, SRG
 import type { BlobRef } from "@/contracts";
 import { loadBlob } from "@/state/blobs";
 import { fadeWith } from "./fade";
-import { CLIP_DROP, Hangers } from "./hanger";
+import { CLIP_DROP, Hangers, type HangerKind } from "./hanger";
 
-/** The person's own cut-out photo on clips, or floating, until the piece has a 3D shape. Origin like Piece: the hook, or the middle. */
+/** The person's own cut-out photo on a hanger, or floating, until the piece has a 3D shape. Origin like Piece: the hook, or the middle. */
 export class Picture {
   readonly root = new Group();
   readonly box = new Box3();
@@ -17,10 +17,10 @@ export class Picture {
   private readonly stop = new AbortController();
 
   /** limit: the largest width and height, metres. */
-  constructor(ref: BlobRef | undefined, hex: string, limit: [number, number], readonly hanging: boolean, hangers: Hangers, private readonly changed: () => void) {
+  constructor(ref: BlobRef | undefined, hex: string, limit: [number, number], readonly hanging: boolean, hangers: Hangers, kind: HangerKind, private readonly changed: () => void) {
     this.mesh = new Mesh(new PlaneGeometry(1, 1), fadeWith(new MeshPhysicalMaterial({ color: hex, roughness: 0.92, side: DoubleSide }), this.fade));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.hanger = hangers.make("clips"); this.hanger.visible = hanging;
+    this.hanger = hangers.make(kind); this.hanger.visible = hanging;
     this.root.add(this.mesh, this.hanger); this.root.visible = false;
     if (ref) void this.load(ref, limit); else this.swatch();
   }

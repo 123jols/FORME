@@ -5,12 +5,13 @@ import { loadBlob } from "@/state/blobs";
 import { ProviderError } from "../providers/types";
 import type { View } from "../vision/desk";
 import { openVision, type VisionSession } from "../vision/session";
-import { baseFor, reachOf, shapeTo, sleevesOf, type PhotoBase } from "./bases";
+import { baseFor, legBaseFor, hasHood, reachOf, shapeLegs, shapeTo, sleevesOf, type PhotoBase } from "./bases";
+import { LEG_POINTS, LEGS_SURE, legSizes } from "./legs";
 import { SURE, withNeck } from "./points";
 import { parseTemplate, type Marks, type PhotoTemplate } from "./template";
 import { clothKind } from "./wearable";
 
-export interface OnBase { base: PhotoBase; /** morph name to share */ weights: Record<string, number>; points: Marks; /** what the person should look at */ ask: string[]; atlas: Blob; hex: string; seen: { front: boolean; back: boolean; sleeves: boolean } }
+export interface OnBase { base: PhotoBase; /** morph name to share */ weights: Record<string, number>; points: Marks; /** what the person should look at */ ask: string[]; /** The photo does not show one garment laid out: ask before making anything of it. */ unsure: boolean; atlas: Blob; hex: string; seen: { front: boolean; back: boolean; sleeves: boolean } }
 type Item = Pick<ClosetItem, "id" | "image" | "photos" | "slot" | "type" | "category" | "name" | "pattern" | "sleeve">;
 
 const templates = new Map<string, Promise<PhotoTemplate | null>>();
@@ -23,23 +24,40 @@ function templateOf(id: string): Promise<PhotoTemplate | null> {
 const usable = (m?: Marks | null): Marks | null => (m && m.armpitL && m.armpitR && m.hemL && m.hemR && m.neckL && m.neckR && !m.neckFront ? m : null);
 export const LOOK = {
   unsure: "The shape of this piece was hard to read in the photo. Check the points.",
+  hood: "The hood is not made yet: only the front, the sleeves and the print are shown.",
+  legs: "The legs lie together in the photo, so the crotch is a guess. Check that point.",
   back: "The back is estimated from the front. Add a photo of the back to show the real one.",
 };
 
 /** null: no simulated shape is like this piece, or no garment was found in the picture. */
 export async function readOnBase(item: Item, o: { points?: Marks | null; signal?: AbortSignal; vision?: VisionSession } = {}): Promise<OnBase | null> {
-  if (!item.image || (item.slot !== "top" && item.slot !== "outerwear") || !baseFor(item, null)) return null;
+  if (!item.image || !baseFor(item, null)) return null;
   const file = await loadBlob(item.image, o.signal), back = item.photos?.back ? await loadBlob(item.photos.back, o.signal) : null;
   if (!file) throw new ProviderError("The picture of this piece is not in this browser. Add its photo again to wear it.");
-  const view = (b: Blob): View => ({ file: b, turns: 0, box: [0, 0, 1, 1] }), vision = o.vision ?? openVision(), run = { signal: o.signal }, sleeves = sleevesOf(item);
+  if (item.slot === "bottom") return legsOnBase(item, file, back, o);
+  const view = (b: Blob): View => ({ file: b, turns: 0, box: [0, 0, 1, 1] }), vision = o.vision ?? openVision(), run = { signal: o.signal }, sleeves = sleevesOf(item), hood = hasHood(item);
   try {
-    const id = `base-${item.id}`, found = await vision.call("points", [id, view(file), sleeves, usable(o.points)], run);
+    const id = `base-${item.id}`, found = await vision.call("points", [id, view(file), sleeves, usable(o.points), hood], run);
     if (!found) return null;
     const base = baseFor(item, reachOf(found.marks, found.aspect), found.collar), template = base && (await templateOf(base.id));
     if (!base || !template?.islands.front) return null;
-    const points = withNeck(found.marks, template.islands.front, found.aspect), behind = back ? await vision.call("points", [`${id}-back`, view(back), sleeves, null], run) : null;
+    const points = withNeck(found.marks, template.islands.front, found.aspect), behind = back ? await vision.call("points", [`${id}-back`, view(back), sleeves, null, hood], run) : null;
     const made = await vision.call("atlas", [template, { front: { id, view: view(file), marks: points, outline: found.outline, print: null }, ...(back && behind && template.islands.back ? { back: { id: `${id}-back`, view: view(back), marks: withNeck(behind.marks, template.islands.back, behind.aspect), outline: behind.outline, print: null } } : {}) }, clothKind(item.pattern), 2048], run);
     if (!made) return null;
-    return { base, weights: shapeTo(base, points, found.aspect, /\b(coat|parka|trench)\b|\blong\b(?![- ]sleeve)/i.test(`${item.type} ${item.category ?? ""}`)), points, ask: found.agree < SURE ? [LOOK.unsure] : [], atlas: made.atlas, hex: made.base, seen: made.seen };
+    return { base, weights: shapeTo(base, points, found.aspect, /\b(coat|parka|trench)\b|\blong\b(?![- ]sleeve)/i.test(`${item.type} ${item.category ?? ""}`)), points, ask: [...(found.agree < SURE ? [LOOK.unsure] : []), ...(hood ? [LOOK.hood] : [])], unsure: false, atlas: made.atlas, hex: made.base, seen: made.seen };
+  } finally { if (!o.vision) vision.close(); }
+}
+/** The same for trousers and shorts. */
+async function legsOnBase(item: Item, file: Blob, back: Blob | null | undefined, o: { points?: Marks | null; signal?: AbortSignal; vision?: VisionSession }): Promise<OnBase | null> {
+  const view = (b: Blob): View => ({ file: b, turns: 0, box: [0, 0, 1, 1] }), vision = o.vision ?? openVision(), run = { signal: o.signal }, id = `base-${item.id}`;
+  try {
+    const found = await vision.call("legs", [id, view(file), o.points && LEG_POINTS.every((n) => o.points?.[n]) ? o.points : null], run), seen = found && legSizes(found.marks, found.outline, found.aspect);
+    const base = found && legBaseFor(item, seen && found.agree >= LEGS_SURE ? seen.length : null), template = base && (await templateOf(base.id));
+    if (!found || !base || !template) return null;
+    const behind = back ? await vision.call("legs", [`${id}-back`, view(back), null], run) : null;
+    const made = await vision.call("atlas", [template, { front: { id, view: view(file), marks: found.marks, outline: found.outline, print: null }, ...(back && behind ? { back: { id: `${id}-back`, view: view(back), marks: behind.marks, outline: behind.outline, print: null } } : {}) }, clothKind(item.pattern), 2048], run);
+    if (!made) return null;
+    const unsure = found.agree < LEGS_SURE;
+    return { base, weights: shapeLegs(base, seen, found.closed), points: found.marks, ask: unsure ? [LOOK.unsure] : found.closed ? [LOOK.legs] : [], unsure, atlas: made.atlas, hex: made.base, seen: made.seen };
   } finally { if (!o.vision) vision.close(); }
 }

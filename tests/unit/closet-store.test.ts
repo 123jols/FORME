@@ -36,7 +36,7 @@ describe("my wardrobe", () => {
     expect(s.usePersistStatus.getState().recovered).toBe(0);
     s.useClosetSpace.getState().returnHome("j");
     await s.flushAll();
-    expect(await get("library", state())).toMatchObject({ v: 2 });
+    expect(await get("library", state())).toMatchObject({ v: 3 });
     const again = await open();
     expect(item(again, "j")).toMatchObject({ laundry: "clean" }); expect(again.currentArrangement().unitOf.j).toBe("drawer-4");
   });

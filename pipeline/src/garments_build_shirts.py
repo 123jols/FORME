@@ -25,19 +25,30 @@ def buttons(g, v, ys, r=.0054):
             P, N = (np.array([np.interp(-y, -v, a[:, i]) for i in range(3)]) for a in g.button[k]); N = unit(N); a = unit(np.cross([0, 1, 0], N)); b = np.cross(N, a); X[k] = np.concatenate([[P + N*pr[0][1]]] + [P + N*h + R*(np.cos(th)[:, None]*a + np.sin(th)[:, None]*b) for R, h in pr[1:]])
         j = np.arange(seg); jn = (j + 1) % seg; T = [np.c_[0*j, 1 + j, 1 + jn]] + [np.r_[np.c_[1 + seg*i + j, 1 + seg*(i+1) + j, 1 + seg*(i+1) + jn], np.c_[1 + seg*i + j, 1 + seg*(i+1) + jn, 1 + seg*i + jn]] for i in range(len(pr) - 2)]
         g.parts.append(F.Part('button', X, np.zeros((1 + seg*(len(pr) - 1), 2)), np.concatenate(T), g.fresh(1 + seg*(len(pr) - 1))))
+def flap_pocket(g, q, s):
+    """A chest pocket under a pointed flap with one button."""
+    (x0, x1), (y0, y1) = G.POCKET['x'], G.POCKET['y']; x1 = x1 + .006; M = np.array([s, 1]); n = 9; x = np.linspace(x0, x1, n); X_, Y = np.meshgrid(x, np.linspace(y1 - .004, y0 - .008, 8)); g.patch(q, np.stack([X_, Y], -1)*M, lift=.0022, stitch=(.0024,))
+    t = np.linspace(0, 1, 5)[:, None]; low = y1 - .036 - .016*(1 - np.abs(np.linspace(-1, 1, n))); Y = (y1 + .006)*(1 - t) + low[None]*t; X_ = np.linspace(x0 - .003, x1 + .003, n)[None] + 0*t; g.patch(q, np.stack([X_, Y], -1)*M, lift=(np.interp(t, [0, .25, 1], [.0032, .0050, .0058])*np.ones((1, n))).reshape(-1, 1), stitch=(.0024,))
+    disc(g, q, [s*(x0 + x1)/2, y1 - .037], [0, .0035, .0042, .0056, .0058], [.0072, .0072, .0080, .0076, .0056], slot='button')
 def finish(gid, sew, uv, V, p, B):
     k = G.KIND[gid]; g = F.Garment(sew, uv, V); g.cloth(['main']*2); top, hem = p['top'] - p['neck'][1], p['top'] - p['len']; dbl = (.0022, .0080)
     for q in ('frontL', 'frontR', 'back'): g.hem(q, 'hem', 'main', depth=.010, thick=.0022); g.ribbon(q, g.edge_offset(q, 'hem', .0075))
     g.hem('frontR', 'zip', 'main', depth=.026, thick=.0020); g.ribbon('frontR', g.edge_offset('frontR', 'zip', .028))
-    for q, es in (('frontL', ('arm', 'sh', 'side')), ('frontR', ('arm', 'sh', 'side')), ('back', ('armL', 'armR'))): [g.ribbon(q, g.edge_offset(q, e, d)) for e in es for d in dbl]
+    for q, es in (('frontL', ('arm', 'sh', 'side')), ('frontR', ('arm', 'sh', 'side')), ('back', ('armL', 'armR'))): [g.ribbon(q, g.edge_offset(q, e, d)) for e in es for d in (dbl if e != 'side' or not (k.get('flaps') or k.get('welts')) else dbl[:1])]
     y = p['top'] - .094; x = p['sh'] - .012; [g.ribbon('back', np.array([[-x, y - d], [x, y - d]])) for d in (0, .0058)]
     for q in ('cuffL', 'cuffR'):
         l, h = np.ptp(g.uv[sew.idx[q]['bot']][:, 0]), p['cuffh']; g.hem(q, 'bot', 'main', depth=h - .004, thick=.0040)
         if k.get('rolled'):       # turned up twice: a second layer whose upper edge stands off the sleeve
             Y, X_ = np.meshgrid(np.linspace(.0005, h + .004, 7), np.linspace(.0002, l - .0002, 40), indexing='ij'); g.patch(q, np.stack([X_, Y], -1), lift=np.repeat([.0018, .0034, .0040, .0042, .0044, .0046, .0046], 40)[:, None], stitch=()); [g.ribbon(q, np.array([[.001, h - o], [l - .001, h - o]]), lift=.0052) for o in (.0035, .0095)]
         else: [g.ribbon(q, g.edge_offset(q, e, .0030)) for e in ('bot', 'top')]
-    (x0, x1), (y0, y1) = G.POCKET['x'], G.POCKET['y']; X_, Y = np.meshgrid(np.linspace(x0, x1, 11), np.linspace(y1, y0, 11)); g.patch('frontL', np.stack([X_, Y], -1), lift=.0019, stitch=(.0020, .0078)); g.ribbon('frontL', np.array([[x0 + .003, y1 - .024], [x1 - .003, y1 - .024]]), lift=.0026)
-    v = placket(g, top, hem); buttons(g, v, top - .012 - .0835*np.arange(int((top - hem - .10)/.0835) + 1))
+    if k.get('flaps'): [flap_pocket(g, q, s) for q, s in (('frontL', 1), ('frontR', -1))]
+    elif k.get('welts'):          # a wool jacket: slanted welts at the sides and a deep stitched hem
+        from garments_build_jackets import welt
+        for q, s in (('frontL', 1), ('frontR', -1)): welt(g, q, [s*.150, hem + .215], [s*.200, hem + .070], h=.022, lift=.0030); g.ribbon(q, g.edge_offset(q, 'hem', .032))
+        g.ribbon('back', g.edge_offset('back', 'hem', .032))
+    else:
+        (x0, x1), (y0, y1) = G.POCKET['x'], G.POCKET['y']; X_, Y = np.meshgrid(np.linspace(x0, x1, 11), np.linspace(y1, y0, 11)); g.patch('frontL', np.stack([X_, Y], -1), lift=.0019, stitch=(.0020, .0078)); g.ribbon('frontL', np.array([[x0 + .003, y1 - .024], [x1 - .003, y1 - .024]]), lift=.0026)
+    v = placket(g, top, hem); st = k.get('step', .0835); buttons(g, v, top - k.get('first', .012) - st*np.arange(int((top - hem - (.17 if k.get('flaps') else .10))/st) + 1), r=k.get('buttonr', .0054))
     L.add(g, L.neckline(sew, ('frontL', 'neck'), ('back', 'neck'), ('frontR', 'neck')), sew.panel_w('frontL', 'frontR', 'back', 'sleeveL', 'sleeveR'), k['collar'], stitch=(.0045,), body=G.arm_sdf(B, 0, G.N)); return g
 def layout(sew, uv, p, g):
     I = dict(front=dict(frontL=A.same, frontR=A.same), back=dict(back=A.same)); M = {n: A.body_marks(sew, uv, I[n]) for n in I}; top, hem = p['top'] - p['neck'][1], p['top'] - p['len']; (x0, x1), (y0, y1) = G.POCKET['x'], G.POCKET['y']

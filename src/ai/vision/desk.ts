@@ -11,6 +11,7 @@ import { clothOnly } from "../fit/source";
 import type { Marks, PhotoTemplate } from "../fit/template";
 import { mapTop, type Side } from "../fit/warp";
 import { paintOwn } from "../fit/own";
+import { findLegs, mapLegs, type FoundLegs } from "../fit/legs";
 import { findPoints, type FoundPoints } from "../fit/points";
 import type { SleeveHint } from "../fit/pose";
 import { readShape, type Shape, type WearKind } from "../fit/shape";
@@ -23,6 +24,7 @@ import { blobOf, readRegion } from "./pixels";
 import { bodyOf, findPrint, inkMap, patternTile, placement, type Body, type Placement } from "./print";
 import { checkPhoto, touchesEdge, type Problem } from "./quality";
 import { components, MASK_SIDE, maskAlpha, maskInput, resample } from "./saliency";
+import { cropOut, tidyMask } from "./tidy";
 import { describeTags } from "./suggest";
 import type { VisionAnswer } from "./session";
 import { rank, TAG_SIDE, tagInput } from "./tag";
@@ -48,7 +50,7 @@ export function createDesk(run: Run) {
   }
   async function mask(j: Job): Promise<Uint8ClampedArray> {
     if (j.alpha) return j.alpha;
-    const { data } = await run("mask", maskInput(j.px), MASK_SIDE, MASK_SIDE), alpha = maskAlpha(data, j.px);
+    const { data } = await run("mask", maskInput(j.px), MASK_SIDE, MASK_SIDE), alpha = tidyMask(maskAlpha(data, j.px), j.px);
     let n = 0;
     for (const a of alpha) if (a > 128) n++;
     j.found = n / alpha.length >= 0.01 && n / alpha.length <= 0.98;
@@ -70,12 +72,9 @@ export function createDesk(run: Run) {
     },
     /** Garment without its background. found is false when nothing stands out: then the photo is kept whole. */
     async cut(id: string, view: View): Promise<{ found: boolean; cutOff: boolean; cutout: Blob; mask: Blob; body: Body }> {
-      const j = await open(id, view), alpha = await mask(j), { width: w, height: h, data } = j.px, shape = new Uint8ClampedArray(w * h * 4);
-      let x0 = w, y0 = h, x1 = 0, y1 = 0;
-      for (let i = 0; i < alpha.length; i++) { shape[i * 4 + 3] = alpha[i]; if (alpha[i] > 8) { const x = i % w, y = (i - x) / w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
-      const W = x1 - x0 + 1, H = y1 - y0 + 1, out = new Uint8ClampedArray(W * H * 4);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y + y0) * w + x + x0, o = (y * W + x) * 4; for (let c = 0; c < 3; c++) out[o + c] = data[i * 4 + c]; out[o + 3] = alpha[i]; }
-      return { found: !!j.found, cutOff: !!j.found && touchesEdge(alpha, w, h), cutout: await blobOf({ data: out, width: W, height: H }), mask: await blobOf({ data: shape, width: w, height: h }), body: bodyOf(alpha, w, h) ?? whole(j.px) };
+      const j = await open(id, view), alpha = await mask(j), { width: w, height: h } = j.px, shape = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < alpha.length; i++) shape[i * 4 + 3] = alpha[i];
+      return { found: !!j.found, cutOff: !!j.found && touchesEdge(alpha, w, h), cutout: await blobOf(cropOut(j.px, alpha)), mask: await blobOf({ data: shape, width: w, height: h }), body: bodyOf(alpha, w, h) ?? whole(j.px) };
     },
     /** Colours, fingerprint and print are measured. Names come from the tagger, when the person let it download. */
     async read(id: string, view: View, tagger: boolean): Promise<Reading> {
@@ -106,9 +105,14 @@ export function createDesk(run: Run) {
       return j.found && template.islands.front ? findTopMarks(alpha, j.px.width, j.px.height, template.islands.front) : null;
     },
     /** The same points for a simulated base shape. Works too when sleeves lie against the body or the picture cuts something off. `given`: points that the person has set. */
-    async points(id: string, view: View, sleeves: SleeveHint, given: Marks | null): Promise<FoundPoints | null> {
+    async points(id: string, view: View, sleeves: SleeveHint, given: Marks | null, hood = false): Promise<FoundPoints | null> {
       const j = await open(id, view), alpha = await mask(j);
-      return j.found ? findPoints(alpha, j.px.width, j.px.height, sleeves, given) : null;
+      return j.found ? findPoints(alpha, j.px.width, j.px.height, sleeves, given, hood) : null;
+    },
+    /** The same for trousers and shorts. */
+    async legs(id: string, view: View, given: Marks | null): Promise<FoundLegs | null> {
+      const j = await open(id, view), alpha = await mask(j);
+      return j.found ? findLegs(alpha, j.px.width, j.px.height, given) : null;
     },
     /** The print as a sharp layer of its own, read again from the original file. With marks its place is exact, else it follows the outline. */
     async print(id: string, view: View, box: Box4, on: { template: PhotoTemplate; side: Side; marks: Found } | null): Promise<{ image: Blob; at: Placement }> {
@@ -131,7 +135,7 @@ export function createDesk(run: Run) {
       for (const side of ["back", "front"] as const) {
         const p = photos[side];
         if (!p) continue;
-        const j = await open(p.id, p.view), alpha = await mask(j), s = p.print ? await small(j) : null, panels = mapTop(template, side, p.marks, p.outline, j.px.width / j.px.height);
+        const j = await open(p.id, p.view), alpha = await mask(j), s = p.print ? await small(j) : null, panels = (template.islands[`${side}L`] ? mapLegs : mapTop)(template, side, p.marks, p.outline, j.px.width / j.px.height);
         if (panels) sources[side] = { ...clothOnly(j.px, alpha, p.print && s ? { box: p.print, ink: s.ink, width: s.px.width, height: s.px.height } : null), panels };
       }
       if (!sources.front && !sources.back) return null;

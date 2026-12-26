@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { crossfade } from "./hung";
 import { solid } from "./picture";
-import { aside, centre, gather, halfSeen, inside, LARGE, largeScale, RACK, standIn, yawOf } from "./rack-layout";
+import { hangOut, RACK, sizeOn, standIn, windowAt, yawOf, type Wide } from "./rack-layout";
 
 describe("the rack", () => {
   it("stands on the floor, life size, beside the mannequin", () => {
@@ -16,34 +16,32 @@ describe("the rack", () => {
       expect(s.y).toBeLessThan(-0.3); expect(s.y - (long ? 1.14 : 0.9) * s.scale).toBeGreaterThan(-1.5);
     }
   });
-  it("pushes hooks together at the end without passing the upright or each other", () => {
-    const xs = Array.from({ length: 12 }, (_, i) => gather(i * RACK.spacing, 0.8, false).x);
-    xs.forEach((x, i) => { expect(x).toBeLessThan(0.8); if (i) expect(x).toBeGreaterThan(xs[i - 1]); });
-    expect(gather(-0.3, 0.8, false).x).toBe(-0.3);
-    expect(gather(3, 0.8, true).x).toBe(3);
+  const row = (n: number, front: number, near = 2): Wide[] => { const mid = windowAt(front, n, near); return Array.from({ length: n }, (_, i) => ({ rest: 0.24, edge: 0.11, front: 0.4, big: i === front ? 1 : 0, share: Math.abs(i - mid) <= near ? 1 : 0 })); };
+  it("keeps every piece on the rail and none over another, with 1, 3 and 10", () => {
+    for (const n of [1, 3, 10]) for (let f = 0; f < n; f++) {
+      const w = row(n, f), { x, tight } = hangOut(w, 1.85), half = (p: Wide) => (p.big ? p.front : p.rest + (p.edge - p.rest) * tight);
+      const on = w.map((p, i) => ({ l: x[i] - half(p), r: x[i] + half(p), share: p.share })).filter((p) => p.share);
+      expect(on).toHaveLength(Math.min(n, 5));
+      expect(on[0].l).toBeGreaterThan(-0.925); expect(on.at(-1)!.r).toBeLessThan(0.925);
+      on.forEach((p, i) => { if (i) expect(p.l).toBeGreaterThan(on[i - 1].r); });
+    }
+    expect(hangOut(row(1, 0), 1.85).x).toEqual([0]);
   });
-  it("keeps a few pieces around the middle", () => {
-    expect(centre(3, 1)).toBe(0); expect(centre(3, 0)).toBeLessThan(0); expect(Math.abs(centre(9, 0))).toBe(0);
+  it("lets the others overlap on a short rail, but keeps them inside", () => {
+    const { x, tight } = hangOut(row(5, 2), 1.2);
+    expect(tight).toBe(1); expect(x[2]).toBeCloseTo(0); expect(x[0]).toBeGreaterThan(-0.6);
+    x.forEach((v, i) => { if (i) expect(v).toBeGreaterThan(x[i - 1]); });
+  });
+  it("moves without a jump while the choice goes along the rail", () => {
+    const at = (f: number) => hangOut(Array.from({ length: 10 }, (_, i) => ({ rest: 0.24, edge: 0.13, front: 0.4, big: Math.max(0, 1 - Math.abs(i - f)), share: Math.max(0, Math.min(1, 2.9 - Math.abs(i - windowAt(f, 10, 2)))) })), 1.85).x;
+    for (let f = 0; f < 9; f += 0.02) { const a = at(f), b = at(f + 0.02); a.forEach((v, i) => expect(Math.abs(b[i] - v)).toBeLessThan(0.03)); }
   });
   it("turns the front piece to the camera", () => { expect(yawOf(2, 1, 0)).toBeCloseTo(0.12); expect(yawOf(2, 0, 0)).toBeGreaterThan(0.5); });
-  it("shows the front piece larger than life and always inside the room", () => {
-    const desk = { x: -1.5, y: 0.75, width: 2.08, height: 1.54 }, shirt = { x: 0.7, y: 0.72 };
-    expect(largeScale(desk, shirt)).toBe(LARGE.size);
-    for (const size of [shirt, { x: 0.5, y: 1.08 }, { x: 0.95, y: 0.6 }]) for (const free of [false, true]) for (const room of [desk, { x: 0, y: -0.9, width: 1.86, height: 1.1 }, { x: 0, y: -2, width: 4.1, height: 4.1 }]) {
-      const k = largeScale(room, size, free);
-      expect(k * size.y).toBeLessThanOrEqual(room.height * 0.9 + 1e-9); expect(k * size.x).toBeLessThanOrEqual(room.width * 0.56 + 1e-9);
-    }
-    // The opened rack of a phone: the mannequin is tiny there, the piece must not be.
-    expect(largeScale({ x: 0, y: -2, width: 4.1, height: 4.1 }, shirt, true)).toBeGreaterThan(2.5);
-  });
-  it("never lets a piece reach through the upright", () => {
-    const s = standIn({ x: -1.5, y: 0.75, width: 2.08, height: 1.54 }, false);
-    for (const yaw of [0.1, 0.6, 1.1, 1.38]) for (const size of [{ x: 0.7, z: 0.2 }, { x: 0.9, z: 0.35 }]) { const seen = halfSeen(size, yaw), at = inside(s.half, seen, false); if (at > 0.1) expect(at + seen).toBeLessThan(s.length / 2); }
-    expect(inside(1.2, 0.4, true)).toBe(1.2);
-  });
-  it("moves neighbours away from the large piece, to both sides alike, and not while it is on the rail", () => {
-    expect(aside(0, 0.5, 1)).toBe(0); expect(aside(1, 0.5, 0)).toBe(0);
-    expect(aside(1, 0.5, 1)).toBeGreaterThan(0); expect(aside(-1, 0.5, 1)).toBe(-aside(1, 0.5, 1));
+  it("hangs clothes between the rail and the lower bar, the front one larger where there is room", () => {
+    const desk = standIn({ x: -1.5, y: 0.75, width: 2.08, height: 1.54 }, false), phone = standIn({ x: 0, y: -0.9, width: 1.86, height: 1.1 }, true);
+    for (const s of [desk, phone]) for (const drop of [0.6, 0.85, 1.2, 1.5]) for (const front of [true, false]) expect(s.y - drop * sizeOn(s, drop, 0.6, front) * s.scale).toBeGreaterThanOrEqual(s.floor - 1e-9);
+    expect(desk.floor).toBeGreaterThan(RACK.bar * desk.scale);
+    expect(sizeOn(desk, 0.85, 0.6, true)).toBeGreaterThan(sizeOn(desk, 0.85, 0.6, false));
   });
   it("changes from photo to shape without a gap: one of the two is always whole", () => {
     expect(crossfade(0)).toEqual({ body: 0, cover: 1 }); expect(crossfade(1)).toEqual({ body: 1, cover: 0 });

@@ -19,7 +19,7 @@ export function DesktopNav() {
   if (hidden) return null;
   return (
     <header inert={!opened} className={`${opened ? "" : "opacity-0"} transition-opacity duration-300 pointer-events-none fixed inset-x-0 top-0 z-chrome hidden h-bar grid-cols-[1fr_auto_1fr] items-center px-gutter md:grid [&_a]:pointer-events-auto`}>
-      <Link href="/" aria-label="FORME, open the studio" className="flex min-h-hit items-center justify-self-start"><Wordmark height={17} /></Link>
+      <Link href="/" aria-label="FORME, home" className="flex min-h-hit items-center justify-self-start"><Wordmark height={17} /></Link>
       <nav aria-label="Main" className="flex gap-8">
         {MAIN.map((d) => <Link key={d.id} href={d.href} data-testid={phone ? undefined : `open-${d.id}`} aria-current={current(path, d.id)} className="btn">{d.label}</Link>)}
       </nav>
@@ -44,7 +44,7 @@ export function MobileNav() {
   );
 }
 
-/** Compact bar for every page on a phone except the studio, which has its own. */
+/** Compact bar for the pages on a phone that lie below one of the five. */
 export function MobileTop({ title, back = "/" }: { title: string; back?: string }) {
   return (
     <div className="flex h-14 items-center gap-1 pt-[var(--safe-top)] md:hidden">

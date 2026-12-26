@@ -12,6 +12,7 @@ import { daysBetween, localDay } from "./id";
 import { isAvailable, isOwned } from "./owned";
 import { applyKeepingLocked, itemsKey, placeOf, sortLayers, type GarmentIndex } from "./outfit";
 import { fromCloset, type Piece } from "./pieces";
+import { styleFit } from "./style-fit";
 
 export type TodayId = "casual" | "elevated" | "experimental";
 export const TODAY: { id: TodayId; name: string }[] = [{ id: "casual", name: "Casual" }, { id: "elevated", name: "Elevated" }, { id: "experimental", name: "Experimental" }];
@@ -27,7 +28,7 @@ export interface TodayOptions {
   /** Must be in every outfit: "style my black oversized shirt". */ anchorIds?: string[]; /** Things that may be used although they are not owned yet. */ allowIds?: string[];
   /** On the mannequin now; locked owned pieces stay. */ current?: OutfitItem[]; today?: string;
 }
-interface Candidate { c: ClosetItem; item: OutfitItem; piece: Piece; fresh: number }
+interface Candidate { c: ClosetItem; item: OutfitItem; piece: Piece; fresh: number; /** 0..1, how well it goes with the chosen styles */ style: number }
 const PER_SLOT = 14;
 const isDress = (c: ClosetItem) => familiesOf(`${c.type} ${c.category ?? ""}`).includes("dress");
 const mean = (n: number[]) => (n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0);
@@ -46,7 +47,9 @@ export function wearToday(all: ClosetItem[], byId: GarmentIndex, o: TodayOptions
   const clean = closet.filter(ready), last = (c: ClosetItem) => c.worn.reduce((m, d) => (d > m ? d : m), "");
   const pool = clean.flatMap((c): Candidate[] => {
     const item = ownedItem(c, byId), rest = last(c) ? Math.max(0, daysBetween(last(c), today)) : 60;
-    return item ? [{ c, item, piece: fromCloset(c, byId), fresh: Math.min(1, rest / 30) }] : [];
+    if (!item) return [];
+    const piece = fromCloset(c, byId), text = [c.name, c.type, c.category, c.pattern, c.length, ...(c.details ?? []), ...(byId[item.garmentId]?.tags ?? [])].filter(Boolean).join(" | ");
+    return [{ c, item, piece, fresh: Math.min(1, rest / 30), style: styleFit({ text, fit: item.fit, hex: piece.hex, formality: piece.formality }, o.preferences) }];
   });
   const left = { inLaundry: closet.length - clean.length, noShape: clean.length - pool.length }, notes: string[] = [];
   const answer = (looks: TodayLook<string>[]): TodayAnswer<string> => ({ looks, notes, considered: pool.length, left });
@@ -60,7 +63,7 @@ export function wearToday(all: ClosetItem[], byId: GarmentIndex, o: TodayOptions
     const p = o.preferences;
     if (!p) return 0;
     const near = (h: string) => x.c.colors[0]?.toLowerCase() === h.toLowerCase();
-    return (p.likedColors.some(near) ? 0.5 : 0) + (p.fits.includes(x.item.fit) ? 0.25 : 0) + (p.fabrics.includes(x.item.fabric) ? 0.25 : 0) - (p.avoidedColors.some(near) ? 1 : 0);
+    return (p.likedColors.some(near) ? 0.5 : 0) + (p.fits.includes(x.item.fit) ? 0.25 : 0) + (p.fabrics.includes(x.item.fabric) ? 0.25 : 0) - (p.avoidedColors.some(near) ? 1 : 0) + x.style * 0.5;
   };
   const of = (slot: Piece["slot"], optional = false): (Candidate | null)[] => {
     const fixed = must.filter((x) => x.piece.slot === slot);
@@ -83,7 +86,7 @@ export function wearToday(all: ClosetItem[], byId: GarmentIndex, o: TodayOptions
     const again = recent.some((set) => main.every((r) => set.has(r.c.id))), colors = pieces.map((p) => p.hex), contrast = colors.length > 1 ? 1 - harmony(colors[0], colors[1]) : 0;
     outfits.push({
       row, formal: mean(pieces.map((p) => p.formality)), bold: colors.filter((h) => !isNeutral(h)).length / colors.length + contrast * 0.5 + (x ? 0.15 : 0),
-      base: cohesion(pieces) * 0.35 + (conditions ? outfitScore(pieces, conditions) : o.occasion ? outfitScore(pieces, { feels: 26, humidity: 60, rain: 0, occasion: o.occasion }) : x ? 0.68 : 0.7) * 0.35 + mean(row.map((r) => r.fresh)) * 0.2 + mean(row.map(taste)) * 0.1 + (row.some((r) => r.c.favorite) ? 0.03 : 0) - (again ? 0.35 : 0),
+      base: cohesion(pieces) * 0.35 + (conditions ? outfitScore(pieces, conditions) : o.occasion ? outfitScore(pieces, { feels: 26, humidity: 60, rain: 0, occasion: o.occasion }) : x ? 0.68 : 0.7) * 0.35 + mean(row.map((r) => r.fresh)) * 0.2 + mean(row.map(taste)) * 0.1 + mean(row.map((r) => r.style)) * 0.08 + (row.some((r) => r.c.favorite) ? 0.03 : 0) - (again ? 0.35 : 0),
     });
   }
   const looks: TodayLook<string>[] = [], taken: Set<string>[] = [], extras = pool.filter((x) => x.piece.slot === "accessory").sort((a, b) => b.fresh - a.fresh), used = new Set<string>();

@@ -3,9 +3,11 @@ import type { SleeveHint } from "./pose";
 import type { Marks, Point } from "./template";
 
 /** A plain simulated garment that carries the person's photo. Made by pipeline/bases/photo_bases.py; not in the catalogue and never shown without a photo. */
+interface LegTable { length: number; knee: [number, number, number]; hem: [number, number, number] }
 export interface PhotoBase {
   id: string; /** For the sentence "Shown on our <name> shape with your photo." */ name: string; kind: "top" | "bottom";
   /** The cut in metres, regular fit: half the chest, neck to hem, shoulder to sleeve end. */ half: number; length: number; sleeve?: number;
+  /** Trousers: what legSizes() reads of this shape with leg_slim, as it is and with leg_wide, worn on the mannequin and laid flat. Measured; tests/vision/legs.test.ts keeps it true. */ legs?: { worn: LegTable; flat: LegTable };
   /** How far each morph of the file changes that length, metres. */ len?: { short: number; long: number }; arm?: { short: number; long?: number };
 }
 export const BASES = {
@@ -14,7 +16,8 @@ export const BASES = {
   "base-tee": { id: "base-tee", name: "T-shirt", kind: "top", half: 0.268, length: 0.677, sleeve: 0.24, len: { short: -0.13, long: 0.15 }, arm: { short: -0.07, long: 0.13 } },
   "base-crew-long": { id: "base-crew-long", name: "long-sleeve top", kind: "top", half: 0.272, length: 0.712, sleeve: 0.56, len: { short: -0.13, long: 0.14 }, arm: { short: -0.12 } },
   "base-jacket": { id: "base-jacket", name: "jacket", kind: "top", half: 0.312, length: 0.69, sleeve: 0.502, len: { short: -0.15, long: 0.3 }, arm: { short: -0.1 } },
-  "base-trousers": { id: "base-trousers", name: "straight trousers", kind: "bottom", half: 0.24, length: 0.998 },
+  "base-trousers": { id: "base-trousers", name: "straight trousers", kind: "bottom", half: 0.246, length: 1.002, len: { short: -0.16, long: 0 }, legs: { worn: { length: 2.585, knee: [0.299, 0.368, 0.537], hem: [0.254, 0.395, 0.598] }, flat: { length: 2.04, knee: [0.387, 0.52, 0.626], hem: [0.34, 0.47, 0.64] } } },
+  "base-shorts": { id: "base-shorts", name: "shorts", kind: "bottom", half: 0.246, length: 0.557, len: { short: -0.12, long: 0 }, legs: { worn: { length: 1.453, knee: [0.414, 0.431, 0.565], hem: [0.377, 0.463, 0.627] }, flat: { length: 1.13, knee: [0.5, 0.57, 0.7], hem: [0.5, 0.57, 0.7] } } },
 } satisfies Record<string, PhotoBase>;
 export const baseUrl = (id: string) => `/assets/bases/${id}.glb`;
 
@@ -29,10 +32,13 @@ export function sleevesOf(c: Thing): SleeveHint {
   if (/short/.test(s) || /\bshort[- ]sleeve/.test(w)) return "short";
   return c.slot === "outerwear" || PULL.test(w) ? "long" : "any";
 }
+/** Trousers or shorts. `length`: outer length in widths of the hip, as measured in the photo, which knows better than a name. */
+export const legBaseFor = (c: Thing, length: number | null): PhotoBase | null => (/\bskirts?\b|\bskorts?\b/.test(words(c)) ? null : BASES[(length === null ? /\bshorts\b|\btrunks\b/.test(words(c)) : length < 1.75) ? "base-shorts" : "base-trousers"]);
+export const hasHood = (c: Thing) => /\bhood(ie|ies|ed|y)?\b/.test(words(c));
 /** The closest shape we have simulated. `reach`: length of the sleeve in halves of the chest, as measured in the photo; `collar`: how far one stands up, which tells a shirt from a T-shirt when the name does not. null: nothing alike yet. */
 export function baseFor(c: Thing, reach: number | null, collar = 1): PhotoBase | null {
   const w = words(c), s = sleevesOf(c);
-  if (c.slot === "bottom") return /\bskirts?\b|\bshorts\b/.test(w) ? null : BASES["base-trousers"];
+  if (c.slot === "bottom") return legBaseFor(c, null);
   if ((/\b(dress|gown|jumpsuit)\b/.test(w) && !/\bdress shirt\b/.test(w)) || s === "none") return null;
   if (c.slot === "outerwear") return BASES["base-jacket"];
   if (c.slot !== "top") return null;
@@ -62,3 +68,17 @@ export function shapeTo(base: PhotoBase, m: Marks, aspect: number, long = false)
   }
   return out;
 }
+/** The same for trousers. On a body cloth goes round: hip and legs look narrower than laid flat, the legs more so. How long the legs look against the hip says which of the two the photo shows, and so what its widths mean. */
+export function shapeLegs(base: PhotoBase, seen: { length: number; rise: number; knee: number; hem: number } | null, /** the crotch was not seen */ closed = false): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!seen || !base.legs || !base.len) return out;
+  const { worn, flat } = base.legs, on = clamp((seen.length - flat.length) / (worn.length - flat.length), 0, 1), size = (k: "knee" | "hem", w: number) => { const pick = (t: LegTable) => t[k][1] + (w < 0 ? t[k][1] - t[k][0] : t[k][2] - t[k][1]) * w; return flatTo(pick(flat), pick(worn), on); };
+  let best = 0, least = Infinity;
+  for (let w = -1; w <= 1.001; w += 0.02) { const miss = (size("knee", w) - seen.knee) ** 2 + 1.5 * (size("hem", w) - seen.hem) ** 2; if (miss < least) { least = miss; best = w; } }
+  if (Math.abs(best) > 0.05) out[best < 0 ? "leg_slim" : "leg_wide"] = Math.abs(best);
+  // Cropped: the part above the crotch takes a larger share of the whole than usual, though it is not high itself. Laid flat at the usual length it is not cropped, whatever the crotch looks like.
+  if (base.id === "base-trousers") { const share = seen.rise / seen.length, cut = 1 - RISE / share, full = Math.abs(seen.length / flat.length - 0.98) < 0.06; if (!closed && !full && seen.rise < 0.66 && cut > 0.065) out.len_short = clamp((cut * base.length) / -base.len.short, 0, 1.1); }
+  else { const short = seen.length - flat.length; if (short < -0.05) out.len_short = clamp((short * base.half * 2) / base.len.short, 0, 1.1); }
+  return out;
+}
+const RISE = 0.25, flatTo = (a: number, b: number, t: number) => a + (b - a) * t;

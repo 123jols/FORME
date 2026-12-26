@@ -81,7 +81,8 @@ export async function eraseLocalData(): Promise<void> {
   await flushAll();
   await Promise.all([clearState(), clearBlobs()]);
 }
-export { useStudio, type StudioState } from "./studio";
+export { modelOf, bodyValue, isSet, measuresFor, rangeOf } from "@/lib/body";
+export { useStudio, useShownBody, type StudioState } from "./studio";
 export { useRotation, useRotationLooks, rotationLooks, rotationProgress, type RotationState } from "./rotation";
 export { useLens, useStageLight, type LensState } from "./lens";
 export { useRackStore, isWorn, rackPieces, useRackPieces, useRackWorn, useCanUndo, allThings, type RackState, type RackDrag } from "./rack";
@@ -93,6 +94,7 @@ export { useFitPictures, useFitPicture, type FitPicturesState } from "./fit-pict
 export { isSample } from "@/lib/owned";
 export { isWearable, shapeOf, isPhotoGarment } from "@/lib/photo-garment";
 export { useShop, usePrint, useStageCloth, stageCloth, useWishlist, usePriceDue, type StageCloth, type ShopState, type LinkResult } from "./shop";
+export { onboardingAt } from "@/lib/onboarding";
 export { useLibrary, findLook, libraryIsEmpty, nextLookNumber, pickLibrary } from "./library";
 export { usePrefs, useReducedMotionPref } from "./prefs";
 export { useGarments, getGarments, wearable } from "./garments";

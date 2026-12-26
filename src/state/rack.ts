@@ -10,7 +10,7 @@ import type { BlobRef, ClosetItem, ClothesCategory, OutfitItem, RackCategory, Ra
 import { RACK_CATEGORIES } from "@/data/rack";
 import { newId, nowIso } from "@/lib/id";
 import { applyKeepingLocked } from "@/lib/outfit";
-import { correctCategory, isDress, putOn, rackCategoryOf, rackPieces as piecesFor, sameClothes, samplePieceId } from "@/lib/rack";
+import { correctCategory, isDress, putOn, rackCategoryOf, rackPieces as piecesFor, sameClothes, samplePieceId, viewFor } from "@/lib/rack";
 import { styleMe, type StyleMeAnswer } from "@/lib/style-me";
 import type { TodayOptions } from "@/lib/today";
 import type { NewClosetItem } from "./closet-space";
@@ -90,7 +90,7 @@ export const useRackStore = create<RackState>((set, get) => {
       if (item && !isWorn(id)) dress(putOn(outfit(), item, catalogue().byId, before()));
       return !!item;
     },
-    lead(id) { const x = find(id); if (x) { set({ ...REST, category: rackCategoryOf(x), samples: false }); forward(id); set({ selectedId: null }); } },
+    lead(id) { const x = find(id); if (x) { set({ ...REST, category: viewFor(rackCategoryOf(x), get().category), samples: false }); forward(id); set({ selectedId: null }); } },
     takeOff(id) {
       set({ waiting: null });
       const on = outfit().find((i) => i.closetItemId === id || i.garmentId === id);
@@ -105,7 +105,7 @@ export const useRackStore = create<RackState>((set, get) => {
     showWorn(garmentId) {
       const on = outfit().find((i) => i.garmentId === garmentId), g = catalogue().byId[garmentId], thing = on?.closetItemId ? find(on.closetItemId) : undefined;
       if (!thing && !g) return null;
-      const category = rackCategoryOf(thing ?? g);
+      const category = viewFor(rackCategoryOf(thing ?? g), get().category);
       set({ ...REST, category, samples: false }); forward(thing?.id ?? null);
       return category;
     },

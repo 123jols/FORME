@@ -161,7 +161,11 @@ def tuck(B, c, waist=.985):
     for k in (.002, .006, .02): c.pink = np.full((len(i), 3), k); c.step(arm_sdf(B, 0), .3, damp=3)
     c.step(arm_sdf(B, 0), .5, damp=5); return c
 
-KIND = {'tee-heavyweight': (tee_spec, tee_params, [JERSEY, RIB], TEE_H), 'football-jersey': (jersey_spec, jersey_params, [MESH, RIB, DAZZLE], .0108)}
+def fitted_params(B, fit='regular'):
+    """Close to the body, a short sleeve and a hem at the hip."""
+    i = FITS.index(fit) - 1
+    return tee_params(B, 'regular', hw=.244 + .014*i, hemw=.236 + .014*i, dip=.008, sh=.214 + .010*i, len=.590 + .012*i, neck=(.092, .092, .022), slen=.190 + .008*i, sw=.380 + .016*i, sop=.310 + .016*i, arm=.206 + .007*i, cap=.118, ribh=.016)
+KIND = {'tee-heavyweight': (tee_spec, tee_params, [JERSEY, RIB], TEE_H), 'football-jersey': (jersey_spec, jersey_params, [MESH, RIB, DAZZLE], .0108), 'tee-fitted': (tee_spec, fitted_params, [JERSEY, RIB], TEE_H)}
 def make(job):
     gid, fit = job; B = C.Body(); spec, par, fabs, h = KIND[gid]; sew = Sewn(spec, par(B), h=h); tk = fit in ('tuck', 'hang'); r = os.path.join(C.CACHE, f'{gid}.regular.npz'); st = np.load(r)['X'] if fit not in ('regular', 'tuck', 'hang') and os.path.exists(r) else None
     c, uv = drape_top(B, sew, par(B, 'regular' if tk else fit), fabs, start=st if st is not None and len(st) == sew.nw else None, amt=.3 if fit == 'hang' else 1., over=None if fit in ('tuck', 'hang') else under(B, 'top'), log=lambda m: print(gid, fit, m, flush=True))

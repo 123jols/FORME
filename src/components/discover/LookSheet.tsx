@@ -22,7 +22,7 @@ export function LookSheet({ look, source, onOpen, children }: { look: Outfit; so
     <div className="grid gap-6">
       {look.note && <p className="text-ink-soft">{look.note}</p>}
       <div className="flex flex-wrap gap-x-6">
-        <button type="button" className="btn btn-solid mr-1" onClick={() => go("/")}>Try it on</button>
+        <button type="button" className="btn btn-solid mr-1" onClick={() => go("/studio")}>Try it on</button>
         <button type="button" className="btn" onClick={() => go("/breakdown")}>Breakdown</button>
         <button type="button" className="btn" disabled={kept} onClick={() => { keepLook(look, source); toast(`${look.name} is in your lookbook`); }}>{kept ? "In your lookbook" : "Save"}</button>
         {/* A post has its own like. */}

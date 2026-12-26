@@ -106,7 +106,15 @@ export function SyncStatus() {
     </div>
   );
 }
+/** Signing out clears this browser, so that is said before it happens. */
 export function SignOutButton() {
-  const { busy, run } = useTask();
-  return <button type="button" className="btn" disabled={busy} onClick={async () => { if (await run(signOut)) toast("Signed out. Your data stays in this browser."); else toast("You could not be signed out. Try again.", { tone: "error" }); }}>Sign out</button>;
+  const { busy, error, run } = useTask(), [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" data-testid="sign-out" className="btn" onClick={() => setAsking(true)}>Sign out</button>;
+  return (
+    <div role="group" aria-labelledby="sign-out-what" className="grid max-w-md gap-2 pt-2">
+      <p id="sign-out-what" className="text-ink-soft">Your looks and clothes stay in your account and are removed from this browser. Anything the account could not store stays here, and never moves to another account.</p>
+      {error && <p role="alert" className="text-small text-danger">{error}</p>}
+      <div className="flex gap-x-6"><button type="button" data-testid="sign-out-yes" className="btn btn-solid" disabled={busy} onClick={() => void run(signOut)}>{busy ? "Signing out" : "Sign out"}</button><button type="button" className="btn" disabled={busy} onClick={() => setAsking(false)}>Stay signed in</button></div>
+    </div>
+  );
 }

@@ -1,14 +1,15 @@
 "use client";
 import * as Popover from "@radix-ui/react-popover";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/brand";
-import { RACK_CATEGORIES, RACK_MENU } from "@/data/rack";
-import { rackCategoryOf, useLibrary, useRackStore } from "@/state";
+import { RACK_CATEGORIES } from "@/data/rack";
+import { rackMenu } from "@/lib/rack";
+import { useLibrary, useRackStore } from "@/state";
 
 /** What hangs on the rack. Choosing swaps the rack and nothing else. */
 export function CategoryMenu() {
   const [open, setOpen] = useState(false), category = useRackStore((s) => s.category), setCategory = useRackStore((s) => s.setCategory);
-  const dresses = useLibrary((s) => s.closet.some((c) => rackCategoryOf(c) === "dresses")), shown = RACK_CATEGORIES.filter((c) => RACK_MENU.includes(c.id) && (c.id !== "dresses" || dresses));
+  const closet = useLibrary((s) => s.closet), shown = useMemo(() => rackMenu(closet, category), [closet, category]);
   useLayoutEffect(() => () => setOpen(false), []);
   const step = (e: React.KeyboardEvent<HTMLElement>) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];

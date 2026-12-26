@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
+import { MobileTop } from "@/components/shell/Nav";
 import { Dialog } from "@/components/ui/Dialog";
 import type { Collection, Outfit, SavedLook } from "@/contracts";
 import { COLLECTION_NAMES, STARTER_COLLECTIONS } from "@/data/collections";
@@ -17,7 +18,8 @@ type Look = Outfit | SavedLook;
 export function Lookbook() {
   const ready = useHydrated();
   return (
-    <main aria-busy={!ready} className="min-h-dvh px-gutter pb-32 pt-[calc(24px+var(--safe-top))] md:pt-28">
+    <main aria-busy={!ready} className="min-h-dvh px-gutter pb-32 md:pt-28">
+      <MobileTop title="Profile" back="/profile" />
       <div className="flex items-start justify-between gap-6 pb-6">
         <h1 className="font-display text-title md:sr-only">Lookbook</h1>
         <div className="ml-auto flex gap-6"><Link href="/calendar" className="btn">Calendar</Link><Link href="/style-dna" className="btn">Style DNA</Link></div>
@@ -75,7 +77,7 @@ function Figures({ looks, inside }: { looks: Look[]; inside?: Collection }) {
         <li key={l.id} className={`${i % 2 ? "pt-10 md:pt-0" : ""} md:[&:nth-child(3n+2)]:pt-16 xl:[&:nth-child(3n+2)]:pt-0 xl:[&:nth-child(even)]:pt-16 ${drag === i ? "opacity-40" : ""}`}
           draggable={!!inside} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag(i); }} onDragEnd={() => setDrag(null)}
           onDragOver={(e) => { if (drag !== null) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (inside && drag !== null) moveInCollection(inside.id, inside.lookIds.indexOf(looks[drag].id), inside.lookIds.indexOf(l.id)); setDrag(null); }}>
-          <button type="button" data-testid={isSaved(l) ? `saved-outfit-${l.id}` : `starter-outfit-${l.id}`} aria-label={`Open ${l.name}`} className="block w-full" onClick={() => { useStudio.getState().load(l); router.push("/"); }}>
+          <button type="button" data-testid={isSaved(l) ? `saved-outfit-${l.id}` : `starter-outfit-${l.id}`} aria-label={`Open ${l.name}`} className="block w-full" onClick={() => { useStudio.getState().load(l); router.push("/studio"); }}>
             <LookPicture look={l} className="aspect-[3/4] w-full" />
           </button>
           <div className="flex items-start gap-1 pt-2">

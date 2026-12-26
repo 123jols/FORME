@@ -17,7 +17,7 @@ import { useWeather } from "./use-weather";
 
 const long = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" });
 
-export function Calendar() { return <Page title="Calendar" back="/lookbook"><Month /></Page>; }
+export function Calendar() { return <Page title="Calendar" back="/profile"><Month /></Page>; }
 
 function Month() {
   const today = localDay();
@@ -76,7 +76,7 @@ function Entry({ entry: e }: { entry: CalendarEntry }) {
         <div className="grid content-start">
           <h3 className="text-lead">{look?.name ?? "A look that was deleted"}</h3>{e.worn && <p className="text-small text-muted">Worn</p>}
           <div className="flex flex-wrap gap-x-5">
-            {look && <button type="button" className="btn" onClick={() => { useStudio.getState().load(look); router.push("/"); }}>Open</button>}
+            {look && <button type="button" className="btn" onClick={() => { useStudio.getState().load(look); router.push("/studio"); }}>Open</button>}
             {look && !e.worn && e.date <= localDay() && <button type="button" className="btn" onClick={() => logWear({ outfit: look, date: e.date })}>I wore it</button>}
             <button type="button" className="btn" onClick={() => { const undo = removePlan(e.id); toast("Plan removed", { action: { label: "Undo", run: undo } }); }}>Remove</button>
           </div>

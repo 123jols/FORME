@@ -54,7 +54,7 @@ export function ImportFit() {
     const studio = useStudio.getState(), locked = studio.outfit.items.filter((i) => i.locked).length;
     studio.applyItems(items, { name: NAMES[mode], source: { kind: "import", ...(credit ? { url: credit.url, ...(credit.creator ? { creator: credit.creator } : {}) } : {}) } });
     toast(locked ? "On the mannequin. Locked pieces stayed." : "On the mannequin", { action: { label: "Undo", run: () => useStudio.getState().undo() } });
-    router.push("/");
+    router.push("/studio");
   }
   const restart = () => { setStep("source"); setPhoto(null); setGarments([]); setTikTok(null); setPin(null); setNote(null); setError(null); };
 

@@ -61,13 +61,13 @@ function Table() {
     return () => { timers.forEach(clearTimeout); removeEventListener("resize", read); };
   }, [count, split2, phone]);
 
-  const keep = (s: Side) => { if (s.saved) load(s.look); else if (s.look !== now) applyItems(s.look.items, { ignoreLocks: true }); router.push("/"); };
+  const keep = (s: Side) => { if (s.saved) load(s.look); else if (s.look !== now) applyItems(s.look.items, { ignoreLocks: true }); router.push("/studio"); };
   const costs = mode === "budget" || mode === "owned";
   const left = (i: number) => (split2 ? `${i ? 75 : 25}%` : places.length === count ? `${places[i]}px` : `${((i + 0.5) / count) * 100}%`);
 
   return (
     <main className="pointer-events-none [&>*]:pointer-events-auto">
-      <div className="fixed inset-x-0 top-0 z-chrome px-4 md:hidden"><MobileTop title="Compare" /></div>
+      <div className="fixed inset-x-0 top-0 z-chrome px-4 md:hidden"><MobileTop title="Compare" back="/studio" /></div>
       <h1 className="sr-only">Compare</h1>
       <div className="fixed inset-x-0 top-[calc(56px+var(--safe-top))] z-chrome flex items-center justify-between gap-6 px-gutter md:top-[72px] md:justify-center md:gap-10">
         <Pick label="Compare" options={COMPARE_MODES} value={mode} onChange={(m) => { setMode(m); setPlaces([]); }} />

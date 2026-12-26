@@ -56,7 +56,7 @@ function Session() {
   );
   return (
     <main className="pointer-events-none [&>*]:pointer-events-auto">
-      <div className="fixed inset-x-0 top-0 z-chrome px-4 md:hidden"><MobileTop title="Photoshoot" /></div>
+      <div className="fixed inset-x-0 top-0 z-chrome px-4 md:hidden"><MobileTop title="Photoshoot" back="/studio" /></div>
       <h1 className="sr-only">Photoshoot</h1>
       <section aria-label="Session" className="fixed inset-x-0 bottom-[calc(48px+var(--safe-bottom))] z-chrome bg-paper pb-2 md:bottom-0 md:bg-transparent md:pb-4">
         <div role="group" aria-label={TABS.find((t) => t.id === tab)?.name} className="flex gap-6 overflow-x-auto whitespace-nowrap px-gutter [scrollbar-width:none] md:[justify-content:safe_center]">

@@ -13,7 +13,7 @@ import { useGarments, useLibrary, usePrefs, useStudio } from "@/state";
 import { useWishlist } from "@/state/shop";
 import { Shops } from "./Shops";
 
-export function Budget() { return <Page title="Budget" back="/wardrobe" actions={<Link href="/wishlist" className="btn">Wishlist</Link>}><Sheet /></Page>; }
+export function Budget() { return <Page title="Budget" back="/wishlist" actions={<Link href="/wishlist" className="btn">Wishlist</Link>}><Sheet /></Page>; }
 
 function Sheet() {
   const router = useRouter();
@@ -36,7 +36,7 @@ function Sheet() {
         </div>
         <label className="text-small text-ink-soft">Your own limit, PHP<input className="field" inputMode="numeric" maxLength={8} value={budget ?? ""} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); setPrefs({ budget: n || null }); }} /></label>
         <label className="flex min-h-hit items-center gap-3 text-small"><input type="checkbox" className="size-4 accent-[var(--ink)]" checked={owned} onChange={(e) => setOwned(e.target.checked)} />Use what I own first</label>
-        {look.items.some((x, i) => x !== outfit.items[i]) && <button type="button" className="btn justify-self-start" onClick={() => { applyItems(look.items, { ignoreLocks: true }); router.push("/"); }}>Wear the owned version</button>}
+        {look.items.some((x, i) => x !== outfit.items[i]) && <button type="button" className="btn justify-self-start" onClick={() => { applyItems(look.items, { ignoreLocks: true }); router.push("/studio"); }}>Wear the owned version</button>}
       </section>
       <ol>
         {sum.pieces.map((p, n) => {

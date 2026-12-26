@@ -19,19 +19,26 @@ T.KIND['base-tee'] = (T.tee_spec, lambda B, fit='regular': T.tee_params(B, fit),
 FLEECE = C.Fabric(.34, 560, 380, 45, 5.0e-6, .0042, .45)
 T.KIND['base-crew-long'] = (T.tee_spec, crew, [FLEECE, T.RIB], .0105)
 _params = TR.params
-CUT = {'straight': dict(waist=.209, hip=.240, crotch=.786, fork=(.050, .090), knee=.108, hem=.096, hemy=.014, band=.038, bandk=.985, stack=.25), 'shorts': dict(waist=.209, hip=.246, crotch=.782, fork=(.052, .092), knee=.140, hem=.140, hemy=.455, band=.038, bandk=.985, stack=0.)}
+CUT = {'straight': dict(waist=.209, hip=.246, crotch=.782, fork=(.052, .092), knee=.128, hem=.114, hemy=.010, band=.038, bandk=.985, stack=.30), 'shorts': dict(waist=.209, hip=.246, crotch=.782, fork=(.052, .092), knee=.140, hem=.140, hemy=.455, ky=.60, kh=.04, band=.038, bandk=.985, stack=0.)}
 def trouser_params(B, kind='wide', fit='regular', **k):
     if kind not in CUT: return _params(B, kind, fit, **k)
     p = _params(B, 'wide', fit); w = _params(B, 'wide', 'regular'); c = dict(CUT[kind]); [c.__setitem__(a, c[a] + p[a] - w[a]) for a in ('waist', 'hip', 'knee', 'hem', 'crotch', 'hemy')]; p.update(c); p.update(k); return p
-TR.params = trouser_params; TWILL = C.Fabric(.32, 760, 340, 110, 3.0e-5, .0038, .3); TR.KIND.update({'base-trousers': ('straight', TWILL)})
+TR.params = trouser_params; TWILL = C.Fabric(.32, 760, 340, 110, 3.0e-5, .0038, .3); TR.KIND.update({'base-trousers': ('straight', TR.DENIM), 'base-shorts': ('shorts', TWILL)})
 # ---- other proportions: pattern changes that become morphs ----
 VAR = {'base-shirt-long': dict(len_short=add(len=-.13), len_long=add(len=.14), arm_short=add(slen=-.10)), 'base-shirt-short': dict(len_short=add(len=-.13), len_long=add(len=.12), arm_short=add(slen=-.05), arm_long=add(slen=.10)), 'base-jacket': dict(len_short=add(len=-.15), len_long=add(len=.30), arm_short=add(slen=-.10)),
- 'base-tee': dict(len_short=add(len=-.13), len_long=add(len=.15), arm_short=add(slen=-.07), arm_long=add(slen=.13)), 'base-crew-long': dict(len_short=add(len=-.13), len_long=add(len=.14), arm_short=add(slen=-.12))}
+ 'base-tee': dict(len_short=add(len=-.13), len_long=add(len=.15), arm_short=add(slen=-.07), arm_long=add(slen=.13)), 'base-crew-long': dict(len_short=add(len=-.13), len_long=add(len=.14), arm_short=add(slen=-.12)),
+ 'base-trousers': dict(leg_slim=add(hip=-.008, knee=-.036, hem=-.040, hemy=.030, stack=-.25), leg_wide=add(knee=.026, hem=.052, stack=-.1), len_short=add(hemy=.16, stack=-.3)), 'base-shorts': dict(leg_slim=add(knee=-.018, hem=-.020), leg_wide=add(knee=.030, hem=.034), len_short=add(hemy=.12))}
 NAMES = lambda gid: ['regular', *(f for f in FITS if f != 'regular'), *VAR.get(gid, {}), 'hang']
 def sewn(B, gid):
     if gid in G.KIND: return Sewn(G.spec, G.params(B, gid), h=G.KIND[gid]['h'])
     if gid in T.KIND: s, p, _, h = T.KIND[gid]; return Sewn(s, p(B), h=h)
     return Sewn(TR.spec, TR.params(B, TR.KIND[gid][0]), h=TR.H_)
+def hang_open(c, band, a=.160, b=.098):
+    """On the rail in the shape of the photo: the waistband keeps the open oval that a photographed pair shows, and the legs fall from it, no longer resting on a shoe. Pressed flat at the clips instead, a waist looks a third wider and every tube below turns its narrow side to the front."""
+    import garments_hang as H; X = c.X = c.X.copy(); c.V[:] = 0; P = X[band].copy(); m = (P.max(0) + P.min(0))/2; h = (P.max(0) - P.min(0))/2; P[:, 0] = (P[:, 0] - m[0])*a/h[0]; P[:, 2] = m[2] + (P[:, 2] - m[2])*b/h[2]
+    P0 = X[band].copy()
+    for t in np.linspace(.125, 1, 8): c.pin, c.pinx, c.pink = band, P0 + (P - P0)*t, np.full((len(band), 3), .2); c.step(H.EMPTY, .06, damp=5, vmax=.8)
+    c.step(H.EMPTY, 1.6, damp=3, vmax=1.); c.step(H.EMPTY, .9, damp=8); return c
 def drape(job):
     gid, v = job; B = C.Body(); sew = sewn(B, gid); path = lambda n: os.path.join(C.CACHE, f'{gid}.{n}.npz'); st = np.load(path('regular'))['X'] if v != 'regular' else None; fit = v if v in FITS else 'regular'; log = lambda m: print(gid, v, m, flush=True); ch = VAR.get(gid, {}).get(v)
     if gid in G.KIND:
@@ -40,8 +47,8 @@ def drape(job):
         _, par, fabs, _ = T.KIND[gid]; p = par(B, fit); ch and ch(p); c, uv = T.drape_top(B, sew, p, fabs, start=st, amt=.3 if v == 'hang' else 1., over=None if v == 'hang' else T.under(B, 'top'), log=log)
         if v == 'hang': import garments_hang as H; H.hang_top(c)
     else:
-        kind, fab = TR.KIND[gid]; p = TR.params(B, kind, fit); c, uv = TR.drape(B, sew, p, [fab, TR.BAND], log=log, start=st, amt=0. if v == 'hang' else 1.)
-        if v == 'hang': import garments_hang as H; H.hang_bottom(c, sew.panel_w('WFL', 'WFR', 'WBL', 'WBR'))
+        kind, fab = TR.KIND[gid]; p = TR.params(B, kind, fit); ch and ch(p); c, uv = TR.drape(B, sew, p, [fab, TR.BAND], log=log, start=st, amt=0. if v == 'hang' else 1.)
+        if v == 'hang': hang_open(c, sew.panel_w('WFL', 'WFR', 'WBL', 'WBR'))
     np.savez_compressed(path(v), X=c.X, uv=uv); import garments_view as W; W.shot(os.path.join(C.CACHE, f'{gid}.{v}.png'), ([] if v == 'hang' else [(B.v, B.f, np.array([.72, .70, .67]))]) + [(c.X, sew.T, np.array([.50, .54, .60]))], y=(-.05, 1.1) if gid in TR.KIND else (.60, 1.62), h=700, xw=.62 if gid in TR.KIND else .9)
 # ---- finishing: hems, collar and placket only ----
 def shirt(gid, sew, uv, V, p, B, jacket=False):

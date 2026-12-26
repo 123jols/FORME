@@ -32,7 +32,7 @@ export function WearAgain() {
                 {items.length > 1 && <button type="button" className="btn underline" onClick={() => {
                   useStudio.getState().applyItems(items, { ignoreLocks: true, name: "Wear again" });
                   if (items.length < idea.pieces.length) toast("Pieces without a stand-in were left off the mannequin");
-                  router.push("/");
+                  router.push("/studio");
                 }}>Try on</button>}
                 <button type="button" className="btn" onClick={() => { logWear({ closetItemIds: idea.pieces.map((p) => p.id) }); toast("Marked as worn today"); }}>Wear today</button>
               </div>
@@ -43,7 +43,7 @@ export function WearAgain() {
       {mine.length > 0 && (
         <section className="grid gap-2">
           <h2 className="text-lead">Saved looks with your own pieces</h2>
-          <ul>{mine.map((l) => <li key={l.id} className="rule-b"><button type="button" className="btn w-full justify-between" onClick={() => { useStudio.getState().load(l); router.push("/"); }}><span>{l.name}</span><span className="text-muted">{l.items.filter((i) => i.closetItemId).length} owned</span></button></li>)}</ul>
+          <ul>{mine.map((l) => <li key={l.id} className="rule-b"><button type="button" className="btn w-full justify-between" onClick={() => { useStudio.getState().load(l); router.push("/studio"); }}><span>{l.name}</span><span className="text-muted">{l.items.filter((i) => i.closetItemId).length} owned</span></button></li>)}</ul>
         </section>
       )}
     </div>

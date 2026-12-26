@@ -70,7 +70,7 @@ function Desk() {
   function wear(s: Suggestion) {
     useStudio.getState().applyItems(s.items, { name: s.name, source: { kind: "stylist", prompt: answer?.prompt ?? "" } });
     toast(`${s.name} is on the mannequin`, { action: { label: "Undo", run: () => useStudio.getState().undo() } });
-    router.push("/");
+    router.push("/studio");
   }
   if (status === "error") return <p role="alert">The clothes could not be loaded. <button type="button" className="btn underline" onClick={() => void reload()}>Try again</button></p>;
 

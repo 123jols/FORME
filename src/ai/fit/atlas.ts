@@ -1,6 +1,7 @@
 /** Paints the garment's flat texture from its photos. What no photo shows is filled with the photo's own cloth, never with a copied print. Pure. */
 import type { Pixels } from "../vision/measure";
 import { fill } from "./fill";
+import { acrossLeg } from "./legs";
 import type { Island, PhotoTemplate, Point } from "./template";
 import type { PanelMap } from "./warp";
 
@@ -63,12 +64,15 @@ export function sampleCloth(atlas: Uint8ClampedArray, clean: Uint8Array, size: n
     const score = k < all * 0.97 ? 1e6 * (2 - k / all) : whole ? off / k : high - low + off / k / 2;
     if (score < best.score) best = { score, x, y };
   }
-  const tile = new Float32Array(side * side * 3), r2 = Math.max(2, Math.round(side / (whole ? 4 : 16)));
+  const tile = new Float32Array(side * side * 3), r2 = Math.max(2, Math.round(side / (whole ? 1 : 16)));
   if (best.score >= 1e6) return { mean, tile, side };
   for (let v = 0; v < side; v++) for (let u = 0; u < side; u++) for (let c = 0; c < 3; c++) tile[(v * side + u) * 3 + c] = clean[(best.y + v) * size + best.x + u] ? atlas[((best.y + v) * size + best.x + u) * 4 + c] - mean[c] : 0;
   // Folds and shadows are larger than threads: taking the local mean away leaves only the threads.
   const soft = blur(tile, side, r2);
-  return { mean, tile: tile.map((v, i) => v - soft[i]), side };
+  const threads = tile.map((v, i) => v - soft[i]);
+  // One speck or stitch would come back in every tile as a grid of dots, so plain threads are kept within their usual strength.
+  if (!whole) { const most = 1.6 * Math.sqrt(threads.reduce((s, v) => s + v * v, 0) / threads.length); threads.forEach((v, i) => { threads[i] = Math.min(most, Math.max(-most, v)); }); }
+  return { mean, tile: threads, side };
 }
 function blur(a: Float32Array, n: number, r: number): Float32Array {
   const pass = (src: Float32Array, step: number, line: number) => { const out = new Float32Array(src.length); for (let j = 0; j < n; j++) for (let c = 0; c < 3; c++) { let s = 0, k = 0; const at = (i: number) => (j * line + i * step) * 3 + c; for (let i = -r; i < n; i++) { if (i + r < n) { s += src[at(i + r)]; k++; } if (i - r - 1 >= 0) { s -= src[at(i - r - 1)]; k--; } if (i >= 0) out[at(i)] = s / k; } } return out; };
@@ -92,7 +96,11 @@ export function striped(atlas: Uint8ClampedArray, clean: Uint8Array, size: numbe
     const size2 = (a: Float64Array) => a.reduce((s, v) => s + v * v, 0);
     for (let k = 1; k < BANDS; k++) { let best = 0; const a = rows[k - 1], c = rows[k]; for (let d = -4; d <= 4; d++) { let s = 0; for (let p = 4; p < long - 4; p++) s += a[p] * c[p + d]; best = Math.max(best, s / (Math.sqrt(size2(a) * size2(c)) || 1)); } if (best > 0.55) alike++; }
     for (const a of rows) strong += Math.sqrt(size2(a) / long) / BANDS;
-    return strong > 4 && alike >= BANDS - 3;
+    // One edge across the panel, such as the ribbing, comes back in every band as well. Stripes are many.
+    const middle = rows[0].map((_, p) => rows.reduce((s, r) => s + r[p], 0) / BANDS), least = Math.sqrt(size2(middle) / long) * 0.5;
+    let turns = 0, last = 0;
+    for (const v of middle) if (Math.abs(v) > least) { const s = Math.sign(v); if (last && s !== last) turns++; last = s; }
+    return strong > 4 && alike >= BANDS - 3 && turns >= 5;
   };
   return lines(true) || lines(false);
 }
@@ -138,17 +146,25 @@ export function paintAtlas(t: PhotoTemplate, sources: Partial<Record<"front" | "
     }
     if (body && kind === "plain") { const f = lightSlope(data, clean, size, island.box, 0.6); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on[y * w + x]) { const i = (y + y0) * size + x + x0, k = f((x + x0) / size, (y + y0) / size); for (let c = 0; c < 3; c++) data[i * 4 + c] *= k; } }
   }
-  const from = seen.front ? "front" : "back";
+  const side = seen.front ? "front" : "back", from = t.islands[side] ? side : `${side}L`;
   if (kind === "plain" && striped(data, clean, size, t.islands[from].box)) return paintAtlas(t, sources, size, "repeat");
-  const cloth = sampleCloth(data, clean, size, t.islands[from].box, kind === "repeat"), soft = kind === "once" ? softPanel(data, size, t.islands[from].box) : null;
+  const cloth = sampleCloth(data, clean, size, t.islands[from].box, kind === "repeat"), soft = kind === "once" && t.islands[side] ? softPanel(data, size, t.islands[from].box) : null;
   const across = new Map([...(sources.front?.panels ?? []), ...(sources.back?.panels ?? [])].flatMap((p) => (p.across ? [[p.island, p.across] as const] : [])));
   for (const [name, island] of Object.entries(t.islands)) {
     const { x0, y0, w, h, on } = raster(island.outline, size, BLEED), other = across.get(name), [l, top, r, b] = island.box, softSleeve = soft && other ? softPanel(data, size, island.box) : null;
+    // The leg on the other side keeps the wash and the shades of this one, without its seams and pockets.
+    const leg = seen.front && seen.back ? null : acrossLeg(t, name), legAt = leg && gridded(leg.at, x0, y0, w, h, size), wash = leg && kind !== "repeat" ? softPanel(data, size, t.islands[leg.from].box) : null;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y + y0) * size + x + x0;
       if (!on[y * w + x] || done[i] === 255) continue;
       const k = done[i] / 255, u = (x + x0 + 0.5) / size, v = (y + y0 + 0.5) / size;
       // The back continues round the sides, so it is the front seen in a mirror.
+      if (legAt && leg) {
+        const [mu, mv] = legAt(x + 0.5, y + 0.5);
+        if (wash) { const c3 = wash(...inBox([mu, mv], t.islands[leg.from].box)); for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + (c3[c] + (kind === "plain" ? clothAt(cloth, x, y, c) - cloth.mean[c] : 0)) * (1 - k); }
+        else { const m = (Math.min(size - 1, Math.floor(mv * size)) * size + Math.min(size - 1, Math.floor(mu * size))) * 4; for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + data[m + c] * (1 - k); }
+        done[i] = 255; continue;
+      }
       const q = softSleeve && other ? softSleeve(...inBox(other(u, v), island.box)) : soft ? soft((r - u) / (r - l), (v - top) / (b - top)) : null;
       if (other && kind === "repeat") { const [mu, mv] = other(u, v), m = (Math.min(size - 1, Math.max(0, Math.floor(mv * size))) * size + Math.min(size - 1, Math.max(0, Math.floor(mu * size)))) * 4; if (data[m + 3] === 255) { for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + data[m + c] * (1 - k); done[i] = 255; continue; } }
       for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] * k + (q ? q[c] : name === "collar" ? clothAt(cloth, y, x, c) : clothAt(cloth, x, y, c)) * (1 - k);

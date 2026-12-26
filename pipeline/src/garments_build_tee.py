@@ -23,7 +23,7 @@ def finish_jersey(sew, uv, V):
         for d in (.021, .026): g.ribbon(p, g.edge_offset(p, e, d))
     for p in ('ribF', 'ribB'): g.hem(p, 'top', 'rib', depth=.012)
     for p in ('frontY', 'backY'): [g.ribbon(p, g.edge_offset(p, e, d)) for e, ds in (('neck', (.004,)), ('yoke', (.003, .009)), ('armLhi', (.004,)), ('armRhi', (.004,))) for d in ds]
-    top = 1.478 - .078 - .022; gap = .020; [g.applique('back', three(x, top - .284), 'number', lift=.0030, h=.0085) for x in (-gap/2 - .146, gap/2)]; return g
+    top = 1.478 - .078 - .022; gap = .020; [g.applique('back', three(x, top - .284), 'number', lift=.0030, h=.0085) for x in (-gap/2 - .146, gap/2)]; g.elbow = sew.panel_w('sleeveL', 'sleeveR'); return g
 def layout(sew, uv):
     I, M = {}, {}; yoke = any(q.name == 'frontY' for q in sew.panels)
     for side, rib in (('front', 'ribF'), ('back', 'ribB')):
