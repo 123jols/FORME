@@ -4,7 +4,12 @@ import { isMarketplace } from "./links";
 
 /** Counts a request to a foreign site; throws when there were too many. */
 export type Count = (host: string) => Promise<void>;
-export const countSite: Count = (host) => rateLimit(`foreign:${host}`, LIMITS.foreignSite);
+/** a.shop.ph and b.shop.ph are one site, and so are a.shop.com.ph and b.shop.com.ph. */
+export function siteOf(host: string): string {
+  const parts = host.toLowerCase().replace(/\.$/, "").split("."), two = /^(co|com|net|org|gov|edu|ac)$/.test(parts.at(-2) ?? "") && parts.at(-1)?.length === 2;
+  return parts.slice(two ? -3 : -2).join(".");
+}
+export const countSite: Count = (host) => rateLimit(`foreign:${siteOf(host)}`, LIMITS.foreignSite);
 /** One limit for a whole lookup, however many addresses it touches. */
 export const deadline = (ms: number, signal?: AbortSignal) => (signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms));
 

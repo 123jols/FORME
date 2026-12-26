@@ -73,13 +73,14 @@ async function saveSettings(q: Q, s: SyncSettings, cursor: number): Promise<bool
   if (rev > cursor) return false;
   const p = s.preferences, list = (n: number) => `array(select jsonb_array_elements_text($${n}::text::jsonb))`;
   await q(`update public.user_settings set active_profile_id = $1, liked_colors = ${list(2)}, avoided_colors = ${list(3)}, fits = ${list(4)}, fabrics = ${list(5)}, occasions = ${list(6)},
-      notes = $7, style_reset_at = $8::text::timestamptz, collection_order = ${list(9)}, recent = $10::text::jsonb, fit_memory = $11::text::jsonb where user_id = auth.uid()`,
-    [s.activeProfileId, json(p.likedColors), json(p.avoidedColors), json(p.fits), json(p.fabrics), json(p.occasions), p.notes, isoTime(p.resetAt), json(s.collectionOrder), json(s.recent), json(s.memory)]);
+      notes = $7, style_reset_at = $8::text::timestamptz, collection_order = ${list(9)}, recent = $10::text::jsonb, fit_memory = $11::text::jsonb,
+      wearing = coalesce(nullif($12::text::jsonb, 'null'::jsonb), wearing) where user_id = auth.uid()`,
+    [s.activeProfileId, json(p.likedColors), json(p.avoidedColors), json(p.fits), json(p.fabrics), json(p.occasions), p.notes, isoTime(p.resetAt), json(s.collectionOrder), json(s.recent), json(s.memory), json(s.wearing ?? null)]);
   // A device that never touched the furniture sends none. That must not take the stored one away.
   if (s.layout) {
-    const { finish, remindAfterDays, units, updatedAt } = s.layout;
-    await q(`insert into public.wardrobe_layouts (user_id, finish, remind_after_days, updated_at) values (auth.uid(), $1, $2::int, $3::text::timestamptz)
-      on conflict (user_id) do update set finish = excluded.finish, remind_after_days = excluded.remind_after_days, updated_at = excluded.updated_at`, [finish, remindAfterDays, isoTime(updatedAt) ?? new Date().toISOString()]);
+    const { finish, remindAfterDays, units, updatedAt, preferred } = s.layout;
+    await q(`insert into public.wardrobe_layouts (user_id, finish, remind_after_days, updated_at, preferred) values (auth.uid(), $1, $2::int, $3::text::timestamptz, nullif($4::text::jsonb, 'null'::jsonb))
+      on conflict (user_id) do update set finish = excluded.finish, remind_after_days = excluded.remind_after_days, updated_at = excluded.updated_at, preferred = excluded.preferred`, [finish, remindAfterDays, isoTime(updatedAt) ?? new Date().toISOString(), json(preferred ?? null)]);
     await q("delete from public.storage_units where user_id = auth.uid()");
     await q(`insert into public.storage_units (user_id, id, position, kind, name, sort_order, capacity, sort)
       select auth.uid(), u.id, e.n, u.kind, u.name, u."order", u.capacity, u.sort from jsonb_array_elements($1::text::jsonb) with ordinality as e(v, n),
@@ -93,7 +94,7 @@ export async function loadSettings(q: Q): Promise<{ rev: number; settings: SyncS
   const [row] = await q<{ s: Record<string, unknown>; favorites: string[]; layout: WardrobeLayout | null; rev: number }>(
     `select to_jsonb(s) as s, s.rev::float8 as rev,
       (select coalesce(jsonb_agg(f.garment_id order by f.position), '[]') from public.favorites f where f.user_id = s.user_id) as favorites,
-      (select jsonb_build_object('finish', w.finish, 'remindAfterDays', w.remind_after_days, 'updatedAt', w.updated_at, 'units',
+      (select jsonb_build_object('finish', w.finish, 'remindAfterDays', w.remind_after_days, 'updatedAt', w.updated_at, 'preferred', w.preferred, 'units',
         (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', u.id, 'kind', u.kind, 'name', u.name, 'order', u.sort_order, 'capacity', u.capacity, 'sort', u.sort)) order by u.position), '[]')
           from public.storage_units u where u.user_id = w.user_id)) from public.wardrobe_layouts w where w.user_id = s.user_id) as layout
      from public.user_settings s where s.user_id = auth.uid()`);
@@ -107,7 +108,8 @@ export async function loadSettings(q: Q): Promise<{ rev: number; settings: SyncS
       } as SyncSettings["preferences"],
       activeProfileId: s.active_profile_id as string | null, collectionOrder: s.collection_order as string[], favorites: row.favorites,
       recent: s.recent as SyncSettings["recent"], memory: s.fit_memory as SyncSettings["memory"],
-      ...(row.layout ? { layout: { ...row.layout, updatedAt: isoTime(row.layout.updatedAt)! } } : {}),
+      ...(row.layout ? { layout: { ...row.layout, updatedAt: isoTime(row.layout.updatedAt)!, preferred: row.layout.preferred ?? undefined } } : {}),
+      ...(s.wearing ? { wearing: s.wearing as Outfit } : {}),
     },
   };
 }

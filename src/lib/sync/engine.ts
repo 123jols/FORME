@@ -1,4 +1,4 @@
-import { apply, collect, heal, isEmpty, newShadow, stable, type Changes, type Shadow, type Snapshot } from "./diff";
+import { apply, collect, heal, isEmpty, joinSamples, newShadow, refill, stable, type Changes, type Shadow, type Snapshot } from "./diff";
 import { isoTime, type SyncKind, type SyncRequest, type SyncResponse } from "./protocol";
 import { stamp } from "@/lib/merge";
 import { picturesOf, withPictures, type Pictures } from "./images";
@@ -21,7 +21,8 @@ export async function runSync(local: Local, remote: Remote, userId: string, forc
   let shadow = (await local.readShadow()) ?? newShadow(userId);
   if (shadow.userId !== userId) throw new Error("This browser holds the data of another account.");
   const report: SyncReport = { conflicts: 0, rejected: shadow.rejected, waiting: 0, refused: 0 };
-  const paused = new Set<string>();
+  const paused = new Set<string>(), full = refill(local.read(), shadow);
+  if (full.shadow !== shadow) { shadow = full.shadow; await local.write(full.snapshot); await local.writeShadow(shadow); }
   for (let round = 0; round < ROUNDS; round++) {
     const before = local.read(), healed = heal(before, shadow);
     if (healed !== before) await local.write(healed);
@@ -57,6 +58,8 @@ export async function runSync(local: Local, remote: Remote, userId: string, forc
         more = page.more;
       }
     }
+    const now = local.read(), joined = joinSamples(now);
+    if (joined !== now) await local.write(joined);
   }
   return report;
 }
@@ -87,7 +90,7 @@ async function prepare(part: Part, local: Local, remote: Remote, shadow: Shadow,
   for (const { kind, record } of part.records) {
     const mine = picturesOf(kind, record), out: Pictures = {};
     let complete = true;
-    for (const [role, ref] of Object.entries(mine) as [keyof Pictures, NonNullable<Pictures["main"]>][]) {
+    for (const [role, ref] of Object.entries(mine)) {
       if (ref.kind === "remote") { out[role] = ref; continue; }
       if (!images[ref.key]) {
         const blob = await local.readImage(ref.key), got = !blob ? "refused" : pause ? "later" : await remote.upload(ref.key, MEDIA[kind] ?? "thumb", blob);

@@ -1,6 +1,6 @@
 /** Pictures of a page that was just read. The browser gets an address on this site with our signature, so nobody can use the route to fetch anything else. */
 import { checkUrl, HttpError, rateLimit, sanitizeImage, sign, verify, type CleanImage, type Hop } from "../security";
-import { deadline, follow, type Count } from "./follow";
+import { deadline, follow, siteOf, type Count } from "./follow";
 
 const SECONDS = 3600, MAX_BYTES = 8 * 1024 * 1024;
 const text = (url: string, expires: number) => `shop-image\n${url}\n${expires}`;
@@ -19,7 +19,7 @@ export function openPictureSrc(q: URLSearchParams, now = Date.now()): string {
   return url;
 }
 /** One product may show many pictures, so more than for pages. */
-const countPicture: Count = (host) => rateLimit(`foreign-picture:${host}`, { limit: 120, windowSec: 60 });
+const countPicture: Count = (host) => rateLimit(`foreign-picture:${siteOf(host)}`, { limit: 120, windowSec: 60 });
 /** Never from a marketplace. An adapter that is allowed to use its shop's pictures has to name their hosts here. */
 export async function fetchPicture(url: string, o: { signal?: AbortSignal; hop?: Hop; count?: Count } = {}): Promise<CleanImage> {
   const r = await follow(url, { count: o.count ?? countPicture, redirects: 2, maxBytes: MAX_BYTES, timeoutMs: 8000, accept: "image/webp,image/avif,image/jpeg,image/png", signal: deadline(12_000, o.signal), hop: o.hop });

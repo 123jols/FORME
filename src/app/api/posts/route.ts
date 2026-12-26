@@ -1,6 +1,6 @@
 import { json } from "@/server/db";
 import { openRoute, userRoute } from "@/server/http";
-import { publicOutfit } from "@/server/public-look";
+import { publicOutfit, showable } from "@/server/public-look";
 import { badRequest, HttpError, notFound, unauthorized } from "@/server/security";
 import { newPost, readPosts, showPosts } from "@/server/social";
 
@@ -40,9 +40,9 @@ export const POST = userRoute({ limit: "social" }, async ({ body, db }) => {
       if (!image) throw notFound("That image does not exist.");
     }
     const [{ id }] = await q<{ id: string }>(`insert into public.posts (user_id, kind, title, caption, outfit_id, outfit, image_path, closes_at) values (auth.uid(), $1, $2, $3, $4, $5::text::jsonb, $6, $7::text::timestamptz) returning id`,
-      [p.kind, p.title, p.caption, p.lookId ?? null, p.outfit ? json(publicOutfit(p.outfit)) : null, image, p.closesAt ?? null]);
+      [p.kind, p.title, p.caption, p.lookId ?? null, p.outfit ? json(publicOutfit(showable(p.outfit))) : null, image, p.closesAt ?? null]);
     for (const [n, o] of (p.options ?? []).entries())
-      await q("insert into public.poll_options (post_id, position, label, outfit) values ($1, $2, $3, $4::text::jsonb)", [id, n, o.label, json(publicOutfit(o.outfit))]);
+      await q("insert into public.poll_options (post_id, position, label, outfit) values ($1, $2, $3, $4::text::jsonb)", [id, n, o.label, json(publicOutfit(showable(o.outfit)))]);
     return readPosts(q, "p.id = $1", [id], 1);
   });
   return (await showPosts(rows))[0];

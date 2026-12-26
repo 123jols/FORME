@@ -1,8 +1,8 @@
 /** How each kind of record in LibraryData maps to its tables. */
 import type { ZodType } from "zod";
 import { isoTime } from "@/lib/sync/protocol";
-import type { LibraryData, OutfitVersion } from "@/contracts";
-import { PICTURE_ROLES, picturesOf, withPictures } from "@/lib/sync/images";
+import type { ClosetItem, LibraryData, OutfitVersion } from "@/contracts";
+import { picturesOf, withoutPictures, withPictures } from "@/lib/sync/images";
 import {
   bodyProfileSchema, calendarSchema, closetItemSchema, collectionSchema, savedLookSchema, versionSchema, wearSchema, wishlistSchema,
 } from "@/state/schema";
@@ -38,7 +38,7 @@ export const ENTITIES: Record<Kind, Entity> = {
     table: "outfits", schema: schemaOf(savedLookSchema), max: 5000, image: ["thumb_path", "thumb"],
     columns: {
       number: "integer", name: "text", note: "text", pose: "text", appearance: "text", tags: "text[]", occasions: "text[]", scene: "text",
-      lighting: "jsonb", camera: "jsonb", body_profile_id: "text", thumb_path: "text", favorite: "boolean", source: "jsonb", created_at: "timestamptz",
+      lighting: "jsonb", camera: "jsonb", body_profile_id: "text", thumb_path: "text", favorite: "boolean", source: "jsonb", view: "text", created_at: "timestamptz",
     },
     child: {
       table: "outfit_items", parent: "outfit_id",
@@ -69,6 +69,7 @@ export const ENTITIES: Record<Kind, Entity> = {
       name: "text", slot: "text", type: "text", colors: "text[]", fabric: "text", fit: "text", season: "text[]", occasions: "text[]", brand: "text", size: "text",
       garment_id: "text", image_path: "text", price_php: "double precision", purchased_at: "text", worn: "text[]", laundry: "text", favorite: "boolean", notes: "text", created_at: "timestamptz",
       category: "text", place: "jsonb", home: "jsonb", print: "jsonb", pattern: "text", neckline: "text", sleeve: "text", length: "text", details: "text[]", image_hash: "text", laundry_at: "text",
+      status: "text", in_bag: "boolean", sample: "text", rack_category: "text", product: "jsonb", photo_cloth: "jsonb", photo_marks: "jsonb", measures: "jsonb",
     },
     pictures: true,
     child: {
@@ -133,10 +134,9 @@ export function encode(kind: Kind, input: unknown, userId: string): (Raw & { id:
     delete row[field];
     // An image that is still only in the browser is left out. Its owner uploads it first.
     if (e.pictures) {
-      const all = picturesOf("closet", parsed.data);
-      row.pictures = PICTURE_ROLES.flatMap((role) => { const p = all[role]; return p?.kind === "remote" && p.path.startsWith(`${userId}/`) ? [{ role, path: p.path }] : []; });
+      row.pictures = Object.entries(picturesOf("closet", parsed.data)).flatMap(([role, p]) => (role !== "main" && p.kind === "remote" && p.path.startsWith(`${userId}/`) ? [{ role, path: p.path }] : []));
       delete row.original; delete row.photos;
-      if (row.print) row.print = { ...(row.print as Raw), image: undefined };
+      for (const [k, v] of Object.entries(withoutPictures(parsed.data as unknown as ClosetItem))) row[snake(k)] = v;
     }
     row[column] = ref?.kind === "remote" && ref.path?.startsWith(`${userId}/`) ? ref.path : null;
   }

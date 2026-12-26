@@ -233,7 +233,7 @@ describe("pictures", () => {
 });
 
 describe("my wardrobe", () => {
-  const layout = (name: string, at: string): WardrobeLayout => ({ finish: "oak", remindAfterDays: 5, updatedAt: at,
+  const layout = (name: string, at: string): WardrobeLayout => ({ finish: "oak", remindAfterDays: 5, updatedAt: at, preferred: { shirt: "u1" },
     units: [{ id: "u1", kind: "drawer", name, order: 1.5, capacity: 24, sort: "color" }, { id: "u2", kind: "basket", name: "Laundry", order: 2, capacity: 12 }] });
   const shirt = (p: Partial<ClosetItem> = {}) => owned("s1", {
     image: { kind: "idb", key: "cut" }, original: { kind: "idb", key: "orig" }, photos: { back: { kind: "idb", key: "back" }, label: { kind: "idb", key: "label" } },

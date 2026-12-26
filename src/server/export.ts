@@ -32,7 +32,7 @@ export async function personalData(q: Q, user: SessionUser) {
   const [profile] = await q("select handle, display_name, bio, is_public, review_status, created_at from public.profiles where user_id = auth.uid()");
   return {
     format: "forme-export", version: 1, exportedAt: new Date().toISOString(), account: { id: user.id, email: user.email }, profile, library, versions: await all("versions"),
-    wardrobe: settings && { favorites: settings.favorites, recent: settings.recent, memory: settings.memory }, ...more,
+    wardrobe: settings && { favorites: settings.favorites, recent: settings.recent, memory: settings.memory, wearing: settings.wearing }, ...more,
   };
 }
 

@@ -2,11 +2,11 @@
 /** Accounts in the browser. Call startAccount() once after hydrateAll(). Guests lose nothing by never signing in. */
 import { createStore as idbStore, del, get, set } from "idb-keyval";
 import { create } from "zustand";
-import { flushAll, libraryIsEmpty, pickLibrary, readBlob, useLibrary, useStudio, useWardrobe } from "@/state";
+import type { Outfit } from "@/contracts";
+import { eraseLocalData, flushAll, libraryIsEmpty, pickLibrary, readBlob, useLibrary, useStudio, useWardrobe } from "@/state";
 import { setRemoteResolver } from "@/state/blobs";
-import { emptyLibrary } from "@/state/schema";
 import { api, ApiError } from "./api";
-import { newShadow, type Shadow, type Snapshot } from "./diff";
+import { newShadow, stable, type Shadow, type Snapshot } from "./diff";
 import { runSync, type Local, type Remote, type SyncReport } from "./engine";
 
 export { api, ApiError } from "./api";
@@ -29,15 +29,27 @@ const readShadow = async () => (await get<Shadow>(KEY, db)) ?? null;
 const local: Local = {
   read: () => {
     const { favorites, recent, memory } = useWardrobe.getState();
-    return { library: pickLibrary(useLibrary.getState()), versions: useStudio.getState().versions, wardrobe: { favorites, recent, memory } };
+    return { library: pickLibrary(useLibrary.getState()), versions: useStudio.getState().versions, wardrobe: { favorites, recent, memory }, wearing: useStudio.getState().outfit };
   },
   write: async (s) => { put(s); await flushAll(); },
   readShadow, writeShadow: (s) => set(KEY, s, db), readImage: readBlob,
 };
-function put({ library, versions, wardrobe }: Snapshot): void {
+function put({ library, versions, wardrobe, wearing }: Snapshot): void {
   useLibrary.setState({ ...library, layout: library.layout });
   useStudio.setState({ versions });
   useWardrobe.setState(wardrobe);
+  if (wearing) dress(wearing);
+}
+/** Clothes put on elsewhere. One undo step, so what was worn here is not lost. */
+function dress(outfit: Outfit): void {
+  const s = useStudio.getState();
+  if (s.gesture || stable(outfit) === stable(s.outfit)) return;
+  const saved = useLibrary.getState().looks.find((l) => l.id === outfit.id);
+  useStudio.setState({
+    past: [...s.past, { outfit: s.outfit, body: s.body, scene: s.scene, lighting: s.lighting, camera: s.camera }].slice(-100), future: [], selected: null,
+    lookId: saved?.id ?? null, source: saved?.source ?? null, dirty: !saved || stable(saved.items) !== stable(outfit.items),
+  });
+  s.amend(outfit);
 }
 const remote: Remote = {
   sync: (r) => api("/api/sync", { json: r }),
@@ -100,21 +112,26 @@ export async function bringGuestData(): Promise<void> {
 export async function adoptAccountData(): Promise<void> {
   const { user } = useAccount.getState();
   if (!user) return;
-  await local.write({ library: emptyLibrary(), versions: [], wardrobe: { favorites: [], recent: [], memory: {} } });
+  await eraseLocalData();
   await local.writeShadow(newShadow(user.id));
-  useAccount.setState({ question: null });
-  await syncNow();
+  restart();
+}
+/** The stores still hold the erased person's data, in every open tab. After loading again the page finds what is stored now. */
+function restart(): void {
+  tabs?.postMessage("restart");
+  window.location.reload();
 }
 
-let started = false;
+let started = false, tabs: BroadcastChannel | null = null;
 export function startAccount(): void {
   if (started) return;
   started = true;
   setRemoteResolver(signedUrl);
+  if (typeof BroadcastChannel !== "undefined") { tabs = new BroadcastChannel("forme:account"); tabs.onmessage = () => window.location.reload(); }
   void refreshAccount();
   const changed = () => { if (useAccount.getState().user) later(DELAY, false); };
   useLibrary.subscribe(changed);
-  useStudio.subscribe((now, before) => { if (now.versions !== before.versions) changed(); });
+  useStudio.subscribe((now, before) => { if (now.versions !== before.versions || now.outfit !== before.outfit) changed(); });
   useWardrobe.subscribe((now, before) => { if (now.favorites !== before.favorites || now.recent !== before.recent || now.memory !== before.memory) changed(); });
   window.addEventListener("online", () => void refreshAccount());
   document.addEventListener("visibilitychange", () => {
@@ -138,11 +155,20 @@ export async function signIn(email: string, password: string): Promise<void> {
   await api("/api/auth/sign-in", { json: { email, password } });
   await refreshAccount();
 }
-/** The data stays in this browser unless the caller also runs eraseLocalData() from @/state. */
+/**
+ * Once the account holds everything, this browser forgets it and the page loads again, so the next person finds nothing. If something could not
+ * be stored it stays, `message` says so, and another account is asked before anything of it moves ("other-account").
+ */
 export async function signOut(): Promise<void> {
-  await syncNow().catch(() => {});
+  // A run that began earlier may have missed the last change.
+  if (running) await running;
+  await syncNow();
+  if (timer) { clearTimeout(timer); timer = null; }
+  const { sync, report, question, syncedAt } = useAccount.getState();
+  const stored = !question && sync === "idle" && !!syncedAt && !!report && !report.waiting && !report.refused && !report.rejected.length;
   await api("/api/auth/sign-out", { method: "POST", json: {} });
-  useAccount.setState({ status: "guest", user: null, report: null, question: null });
+  if (stored) { await eraseLocalData(); restart(); }
+  useAccount.setState({ status: "guest", user: null, report: null, question: null, message: stored ? null : "You are signed out. Some things are not in your account yet, so they stay in this browser." });
 }
 /** Removes the account and everything stored for it. What is in this browser stays, as guest data. */
 export async function deleteAccount(password: string): Promise<void> {

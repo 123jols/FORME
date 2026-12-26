@@ -2,15 +2,17 @@
  * The rules of syncing, without any input or output. A shadow remembers what the server is known to hold; whatever differs from it
  * has to be sent. Newest edit wins, a deletion beats edits made before it, and nothing local is dropped because something is missing.
  */
-import type { FitMemory, LibraryData, OutfitVersion, WornCombination } from "@/contracts";
+import type { ClosetItem, FitMemory, LibraryData, Outfit, OutfitVersion, WornCombination } from "@/contracts";
+import { DEFAULT_LOOK } from "@/data/looks";
 import { nowIso } from "@/lib/id";
 import { stamp } from "@/lib/merge";
-import { picturesOf, withPictures, type Pictures } from "./images";
+import { keepShapes, picturesOf, PRODUCT, withPictures, type Pictures } from "./images";
 import { isoTime, SYNC_KINDS, type SyncKind, type SyncResponse, type SyncSettings, type SyncTaste } from "./protocol";
 
 export interface Snapshot {
   library: LibraryData; versions: OutfitVersion[];
   wardrobe: { favorites: string[]; recent: WornCombination[]; memory: Record<string, FitMemory> };
+  /** On the mannequin now. */ wearing?: Outfit;
 }
 export interface Shadow {
   userId: string; cursor: number;
@@ -18,8 +20,10 @@ export interface Shadow {
   /** The settings on the server, as stable text. */ settings: string | null;
   /** key of an image in this browser -> its path in private storage */ images: Record<string, string>;
   /** Records the server refused. They stay here. */ rejected: string[];
+  /** Which fields the server stored when this was written, see refill(). */ fields?: number;
 }
-export const newShadow = (userId: string): Shadow => ({ userId, cursor: 0, stamps: {}, settings: null, images: {}, rejected: [] });
+export const newShadow = (userId: string): Shadow => ({ userId, cursor: 0, stamps: {}, settings: null, images: {}, rejected: [], fields: FIELDS });
+const FIELDS = 2;
 
 type Rec = { id: string; updatedAt?: string; createdAt?: string };
 const RECENT = 12, VERSIONS = 200;
@@ -30,10 +34,42 @@ const isDefault = (r: Rec) => at(r).startsWith("1970");
 export const stable = (v: unknown): string => JSON.stringify(v, (_, x: unknown) =>
   x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([, y]) => y !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : x);
 
-export const settingsOf = ({ library: l, wardrobe: w }: Snapshot): SyncSettings => ({
+export const settingsOf = ({ library: l, wardrobe: w, wearing }: Snapshot): SyncSettings => ({
   preferences: l.preferences, activeProfileId: l.activeProfileId, collectionOrder: l.collections.map((c) => c.id).slice(0, 1000),
-  favorites: w.favorites.slice(0, 2000), recent: w.recent, memory: w.memory, ...(l.layout ? { layout: l.layout } : {}),
+  favorites: w.favorites.slice(0, 2000), recent: w.recent, memory: w.memory, ...(l.layout ? { layout: l.layout } : {}), ...(wearing ? { wearing } : {}),
 });
+
+/** Earlier versions sent things without these fields, so the account lacks them. The device that has them sends such a thing once more, as an edit. */
+export function refill(s: Snapshot, shadow: Shadow, now = nowIso()): { snapshot: Snapshot; shadow: Shadow } {
+  if (shadow.fields === FIELDS) return { snapshot: s, shadow };
+  const added = (["status", "product", "inBag", "sample", "rackCategory", "photoCloth", "photoMarks", "measures"] as const satisfies readonly (keyof ClosetItem)[]);
+  const { closet, looks } = s.library, sent = (k: SyncKind, id: string) => !!shadow.stamps[`${k}/${id}`];
+  return {
+    snapshot: { ...s, library: {
+      ...s.library, closet: closet.map((c) => (sent("closet", c.id) && added.some((k) => c[k] !== undefined) ? { ...c, updatedAt: now } : c)),
+      looks: looks.map((l) => (sent("looks", l.id) && l.view ? { ...l, updatedAt: now } : l)),
+    } }, shadow: { ...shadow, fields: FIELDS },
+  };
+}
+
+/** A test piece exists once per person. Two devices that each hung it up before they met keep the older one; looks follow. */
+export function joinSamples(s: Snapshot, now = nowIso()): Snapshot {
+  const first = new Map<string, ClosetItem>(), same = new Map<string, string>();
+  for (const c of [...s.library.closet].sort((a, b) => (a.createdAt + a.id < b.createdAt + b.id ? -1 : 1))) {
+    const kept = c.sample && first.get(c.sample);
+    if (kept) same.set(c.id, kept.id); else if (c.sample) first.set(c.sample, c);
+  }
+  if (!same.size) return s;
+  const follow = <O extends Outfit>(o: O, edit: boolean): O => (o.items.some((i) => same.has(i.closetItemId ?? ""))
+    ? { ...o, ...(edit ? { updatedAt: now } : {}), items: o.items.map((i) => ({ ...i, ...(i.closetItemId ? { closetItemId: same.get(i.closetItemId) ?? i.closetItemId } : {}) })) } : o);
+  const loved = new Set(s.library.closet.filter((c) => c.favorite).map((c) => same.get(c.id) ?? c.id));
+  return {
+    ...s, ...(s.wearing ? { wearing: follow(s.wearing, false) } : {}), library: {
+      ...s.library, looks: s.library.looks.map((l) => follow(l, true)), deleted: { ...s.library.deleted, ...Object.fromEntries([...same.keys()].map((id) => [id, now])) },
+      closet: s.library.closet.filter((c) => !same.has(c.id)).map((c) => (c.sample && !c.favorite && loved.has(c.id) ? { ...c, favorite: true, updatedAt: now } : c)),
+    },
+  };
+}
 
 /** A device whose clock runs behind would edit a record into the past, where no one accepts it. Such edits move just after the copy they changed. */
 export function heal(s: Snapshot, shadow: Shadow): Snapshot {
@@ -85,8 +121,16 @@ export function collect(s: Snapshot, shadow: Shadow, now = nowIso()): Changes {
 }
 export const isEmpty = (c: Changes) => !c.records.length && !Object.keys(c.deleted).length && !c.restored.length && !c.taste.length && !c.settings && !c.reload;
 
-/** Two sets of settings that both changed: keep what either side added. */
-export function combine(mine: SyncSettings, theirs: SyncSettings, profiles: Rec[]): SyncSettings {
+/** Whoever changed the clothes since `known` wins, then the newest. On a device that joins, the account's outfit stays: the other one is an undo away. */
+function worn(mine: Outfit | undefined, theirs: Outfit | undefined, known: Outfit | undefined): Outfit | undefined {
+  if (!mine || !theirs) return mine ?? theirs;
+  if (!known) return theirs.id === DEFAULT_LOOK.id && theirs.updatedAt === DEFAULT_LOOK.updatedAt ? mine : theirs;
+  const was = stable(known);
+  return stable(mine) === was ? theirs : stable(theirs) === was || mine.updatedAt >= theirs.updatedAt ? mine : theirs;
+}
+/** Two sets of settings that both changed: keep what either side added. `known` is what both started from. */
+export function combine(mine: SyncSettings, theirs: SyncSettings, profiles: Rec[], known: SyncSettings | null = null): SyncSettings {
+  const wearing = worn(mine.wearing, theirs.wearing, known?.wearing);
   const uniq = <T,>(a: T[], b: T[]) => [...new Set([...a, ...b])], p = mine.preferences, q = theirs.preferences;
   const resetAt = [p.resetAt, q.resetAt].filter((x) => x !== undefined).sort().at(-1);
   const stampOf = (id: string | null) => { const r = profiles.find((x) => x.id === id); return r ? at(r) : ""; };
@@ -102,14 +146,14 @@ export function combine(mine: SyncSettings, theirs: SyncSettings, profiles: Rec[
     collectionOrder: uniq(mine.collectionOrder, theirs.collectionOrder), favorites: uniq(mine.favorites, theirs.favorites), memory: { ...theirs.memory, ...mine.memory },
     recent: [...mine.recent, ...theirs.recent].sort((a, b) => (a.at < b.at ? 1 : -1))
       .filter((c) => { const k = stable(c.items); return !seen.has(k) && !!seen.add(k); }).slice(0, RECENT),
-    ...(layout ? { layout } : {}),
+    ...(layout ? { layout } : {}), ...(wearing ? { wearing } : {}),
   };
 }
 
 /** Works an answer into the current state, which may have moved on since the question. */
 export function apply(s: Snapshot, shadow: Shadow, r: SyncResponse): { snapshot: Snapshot; shadow: Shadow } {
   const stamps = { ...shadow.stamps }, deleted = { ...s.library.deleted }, library = { ...s.library };
-  let versions = s.versions, wardrobe = s.wardrobe;
+  let versions = s.versions, wardrobe = s.wardrobe, wearing = s.wearing;
   const localKey = new Map(Object.entries(shadow.images).map(([key, path]) => [path, key]));
   const get = (k: SyncKind): Rec[] => (k === "versions" ? versions : library[k]);
   const put = (k: SyncKind, rows: Rec[]) => { if (k === "versions") versions = rows as OutfitVersion[]; else Object.assign(library, { [k]: rows }); };
@@ -123,16 +167,20 @@ export function apply(s: Snapshot, shadow: Shadow, r: SyncResponse): { snapshot:
       const when = at(raw), mine = rows.get(raw.id), gone = deleted[raw.id];
       const theirs = picturesOf(kind, raw), ours = mine ? picturesOf(kind, mine) : {};
       // Pictures the server has never received. Nobody can have removed them elsewhere, so the record keeps them and stays on the list of things to send.
-      const unsent = Object.fromEntries(Object.entries(ours).filter(([role, r]) => !theirs[role as keyof Pictures] && r.kind === "idb" && !shadow.images[r.key])) as Pictures;
-      const missing = mine && at(mine) === when && Object.keys(ours).some((role) => !theirs[role as keyof Pictures]);
+      let next = Object.keys(theirs).filter((role) => role.startsWith(PRODUCT)).length;
+      const unsent: Pictures = Object.fromEntries(Object.entries(ours).flatMap(([role, r]) => {
+        if (r.kind !== "idb" || shadow.images[r.key]) return [];
+        // The seller's pictures are a list, so the ones still to come go to its end.
+        return role.startsWith(PRODUCT) ? [[`${PRODUCT}${next++}`, r]] : theirs[role] ? [] : [[role, r]];
+      }));
+      const missing = mine && at(mine) === when && Object.keys(ours).some((role) => !theirs[role]);
       if (!missing && !Object.keys(unsent).length) stamps[`${kind}/${raw.id}`] = when;
       if (gone && gone >= when) { if (!shadow.stamps[`x/${raw.id}`]) continue; delete deleted[raw.id]; }
       if (mine && at(mine) >= when) continue;
       // Keep using the copies of the pictures that are already in this browser.
       const pictures: Pictures = { ...unsent };
-      for (const [role, ref] of Object.entries(theirs)) { const key = ref.kind === "remote" ? localKey.get(ref.path) : undefined; pictures[role as keyof Pictures] = key ? { kind: "idb", key } : ref; }
-      const base = unsent.print ? { ...raw, print: (mine as unknown as { print: unknown }).print } : raw;
-      rows.set(raw.id, withPictures(kind, base, pictures));
+      for (const [role, ref] of Object.entries(theirs)) { const key = ref.kind === "remote" ? localKey.get(ref.path) : undefined; pictures[role] = key ? { kind: "idb", key } : ref; }
+      rows.set(raw.id, withPictures(kind, mine && kind === "closet" ? keepShapes(raw, mine, unsent) : raw, pictures));
       added ||= !mine;
     }
     const list = [...rows.values()];
@@ -164,14 +212,15 @@ export function apply(s: Snapshot, shadow: Shadow, r: SyncResponse): { snapshot:
   let known = shadow.settings;
   if (r.settings && stable(r.settings) !== shadow.settings) {
     const mine = settingsOf({ ...s, library }), dirty = stable(settingsOf(s)) !== shadow.settings;
-    const next = dirty ? combine(mine, r.settings, library.profiles) : r.settings, place = new Map(next.collectionOrder.map((id, i) => [id, i]));
+    const next = dirty ? combine(mine, r.settings, library.profiles, shadow.settings === null ? null : JSON.parse(shadow.settings) as SyncSettings) : r.settings, place = new Map(next.collectionOrder.map((id, i) => [id, i]));
     library.preferences = next.preferences;
     if (next.layout) library.layout = next.layout;
     if (next.activeProfileId) library.activeProfileId = next.activeProfileId;
     library.collections = [...library.collections].sort((a, b) => (place.get(a.id) ?? 1e9) - (place.get(b.id) ?? 1e9));
     wardrobe = { favorites: next.favorites, recent: next.recent, memory: next.memory };
+    wearing = next.wearing ?? wearing;
     known = stable(r.settings);
   }
   if (!library.profiles.some((p) => p.id === library.activeProfileId)) library.activeProfileId = library.profiles[0].id;
-  return { snapshot: { library: { ...library, deleted }, versions, wardrobe }, shadow: { ...shadow, cursor: r.cursor, stamps, settings: known } };
+  return { snapshot: { library: { ...library, deleted }, versions, wardrobe, ...(wearing ? { wearing } : {}) }, shadow: { ...shadow, cursor: r.cursor, stamps, settings: known } };
 }
