@@ -15,5 +15,7 @@ export const RACK_CATEGORIES: RackCategoryInfo[] = [
   { id: "outfits", name: "Full Outfits", empty: "No saved outfits yet.", add: null },
   { id: "favorites", name: "Favorites", empty: "No favorites yet.", add: null },
 ];
+/** The list on the rack. The others are reached from saved looks and old links; dresses only when there are any. */
+export const RACK_MENU: RackCategory[] = ["shirts", "pants", "hoodies", "jackets", "shorts", "dresses", "shoes", "accessories", "favorites"];
 /** What a piece can be corrected to. */
 export const CLOTHES_CATEGORIES = RACK_CATEGORIES.filter((c): c is RackCategoryInfo & { id: ClothesCategory } => c.id !== "all" && c.id !== "outfits" && c.id !== "favorites");

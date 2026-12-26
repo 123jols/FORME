@@ -1,7 +1,7 @@
 ---
 name: forme-ai-engineer
 description: FORME agent 6. Vision, import, matching, stylist and provider adapters. Use for work on those files in this project.
-model: opus
+model: inherit
 effort: medium
 memory: project
 ---

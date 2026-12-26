@@ -23,11 +23,12 @@ export function Start({ busy, error, onError, onLink, onFiles, onCode, onManual 
       onError("The clipboard is empty. Copy a link or a picture first.");
     } catch { onError("The browser did not allow reading the clipboard. Press the field and paste there."); }
   };
-  const ways: { id: string; icon: IconName; name: string; run(): void }[] = [
-    { id: "screenshot", icon: "screenshot", name: "Add screenshots", run: () => shots.current?.click() }, { id: "gallery", icon: "picture", name: "Choose a product photo", run: () => gallery.current?.click() },
-    { id: "paste", icon: "paste", name: "Paste from clipboard", run: () => void paste() }, { id: "code", icon: "code", name: "Scan a QR code", run: () => code.current?.click() },
-    { id: "manual", icon: "write", name: "Type it in", run: onManual },
+  const ways: { id: string; icon: IconName; name: string }[] = [
+    { id: "screenshot", icon: "screenshot", name: "Add screenshots" }, { id: "gallery", icon: "picture", name: "Choose a product photo" },
+    { id: "paste", icon: "paste", name: "Paste from clipboard" }, { id: "code", icon: "code", name: "Scan a QR code" },
+    { id: "manual", icon: "write", name: "Type it in" },
   ];
+  const go = (id: string) => { if (id === "paste") void paste(); else if (id === "manual") onManual(); else ({ screenshot: shots, gallery, code })[id]?.current?.click(); };
   return (
     <div onPaste={(e) => { const f = [...e.clipboardData.files].filter((x) => x.type.startsWith("image/")); if (f.length) { e.preventDefault(); onFiles(f); } }}>
       <h2 className="font-display text-title">Found something you like?</h2>
@@ -41,7 +42,7 @@ export function Start({ busy, error, onError, onLink, onFiles, onCode, onManual 
       </form>
       <ul className="pt-12">
         {ways.map((w) => (
-          <li key={w.id}><button type="button" data-testid={`shop-way-${w.id}`} onClick={w.run} className="group flex min-h-12 w-full items-center gap-4 text-left"><Icon name={w.icon} /><span className="underline-offset-4 group-hover:underline">{w.name}</span></button></li>
+          <li key={w.id}><button type="button" data-testid={`shop-way-${w.id}`} onClick={() => go(w.id)} className="group flex min-h-12 w-full items-center gap-4 text-left"><Icon name={w.icon} /><span className="underline-offset-4 group-hover:underline">{w.name}</span></button></li>
         ))}
       </ul>
       <input ref={shots} type="file" multiple accept={IMAGE_TYPES} data-testid="shop-files" aria-label="Screenshots of products" tabIndex={-1} className="sr-only" onChange={picked(onFiles)} />

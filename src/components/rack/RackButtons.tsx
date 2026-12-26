@@ -21,7 +21,7 @@ export function RackButtons({ pieces, current, onPick }: { pieces: RackPiece[]; 
     follow();
     return () => cancelAnimationFrame(frame);
   }, []);
-  // Arrows browse: they bring a piece forward. Enter tries it on.
+  // Arrows browse: they bring a piece forward. Enter wears it.
   const browse = (e: React.KeyboardEvent) => {
     const all = [...(root.current?.querySelectorAll("button") ?? [])], at = all.findIndex((b) => b === document.activeElement), to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key];
     if (to === undefined || at < 0) return;
@@ -29,7 +29,7 @@ export function RackButtons({ pieces, current, onPick }: { pieces: RackPiece[]; 
     if (all[to]) { all[to].focus({ preventScroll: true }); useRackStore.getState().setIndex(to); }
   };
   return (
-    <ul ref={root} onKeyDown={browse} aria-label="Clothes on the rack. Arrow keys browse, Enter tries on." className="pointer-events-none fixed inset-0 overflow-hidden">
+    <ul ref={root} onKeyDown={browse} aria-label="Clothes on the rack. Arrow keys browse, Enter wears." className="pointer-events-none fixed inset-0 overflow-hidden">
       {pieces.map((p) => <li key={p.id} data-id={p.id} className="absolute left-0 top-0"><button type="button" data-testid={`rack-piece-${p.id}`} data-name={p.name} aria-label={p.name} aria-pressed={p.id === current} className="size-full" onClick={() => onPick(p.id)} /></li>)}
     </ul>
   );

@@ -1,7 +1,7 @@
 ---
 name: forme-frontend
 description: FORME agent 3. Pages, shell, wardrobe overlay, accessibility and PWA. Use for work on those files in this project.
-model: opus
+model: inherit
 effort: medium
 memory: project
 ---

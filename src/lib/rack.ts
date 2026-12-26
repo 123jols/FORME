@@ -58,7 +58,7 @@ export function rackPieces(category: RackCategory, closet: ClosetItem[], tries: 
   return category === "all" ? all.sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category)) : all.filter((p) => p.category === category);
 }
 
-const isDress = (g: GarmentDef | undefined) => g?.slot === "top" && rackCategoryOf(g) === "dresses";
+export const isDress = (g: GarmentDef | undefined) => g?.slot === "top" && rackCategoryOf(g) === "dresses";
 const isMid = (g: GarmentDef | undefined) => g?.slot === "top" && rackCategoryOf(g) === "hoodies";
 /** Two pieces that cannot be worn together: one takes the other's place. A hoodie goes over a shirt, and a dress stands for top and bottom. */
 function excludes(a: GarmentDef, b: GarmentDef): boolean {

@@ -75,7 +75,7 @@ async function open() {
   useGarmentStore.setState({ byId, garments: Object.values(byId), status: "ready" });
   await s.hydrateAll();
   const rack = s.useRackStore.getState;
-  return { ...s, rack, lib: s.useLibrary.getState, studio: s.useStudio.getState, items: () => s.useStudio.getState().outfit.items, seen: () => (rack().seen ?? s.useStudio.getState().outfit.items).map((i) => i.closetItemId ?? i.garmentId) };
+  return { ...s, rack, lib: s.useLibrary.getState, studio: s.useStudio.getState, items: () => s.useStudio.getState().outfit.items, worn: () => s.useStudio.getState().outfit.items.map((i) => i.closetItemId ?? i.garmentId) };
 }
 const state = () => createStore("forme", "state");
 const saved = async (closet: ClosetItem[], more: object = {}) => put("library", { v: 2, savedAt: "2026-12-25T10:00:00.000Z", data: { looks: [], collections: [], closet, wishlist: [], calendar: [], wears: [], profiles: [], deleted: {}, liked: [], dismissed: [], activeProfileId: "x", ...more } }, state());
@@ -91,40 +91,58 @@ describe("rack store", () => {
     expect(s.rack().category).toBe("shirts"); expect(s.lib().closet).toEqual(TWINS); expect(s.rackPieces()).toBe(s.rackPieces());
     s.studio().applyItems([]);
     const past = s.studio().past.length;
-    expect(s.rack().select("a")).toBe(true); expect(s.seen()).toEqual(["a"]); expect(s.items()).toEqual([]);
-    s.rack().select("b"); expect(s.seen()).toEqual(["b"]); expect(s.rack()).toMatchObject({ selectedId: "b", index: 1 });
-    expect(s.rack().seen?.[0].hex).toBe("#eeeeee");
-    s.rack().undo(); expect(s.seen()).toEqual(["a"]);
-    s.rack().select("b"); expect(s.studio().past).toHaveLength(past);
-    s.rack().setCategory("pants"); s.rack().select("j"); expect(s.seen().sort()).toEqual(["b", "j"]);
-    expect(s.rack().wear()).toBe(true); expect(s.studio().past).toHaveLength(past + 1); expect(s.rack().seen).toBeNull(); expect(s.seen().sort()).toEqual(["b", "j"]);
-    s.rack().undo(); expect(s.items()).toEqual([]);
+    // One press wears, and each press is one step back.
+    expect(s.rack().select("a")).toBe(true); expect(s.worn()).toEqual(["a"]); expect(s.studio().past).toHaveLength(past + 1);
+    s.rack().select("b"); expect(s.worn()).toEqual(["b"]); expect(s.rack()).toMatchObject({ selectedId: "b", index: 1 }); expect(s.items()[0].hex).toBe("#eeeeee");
+    s.rack().select("b"); expect(s.studio().past, "pressing what is on changes nothing").toHaveLength(past + 2);
+    s.rack().setCategory("pants"); expect(s.worn()).toEqual(["b"]);
+    s.rack().select("j"); expect(s.worn().sort(), "the shirt stays").toEqual(["b", "j"]);
+    s.studio().undo(); expect(s.worn()).toEqual(["b"]); s.studio().undo(); expect(s.worn()).toEqual(["a"]); s.studio().redo(); s.studio().redo(); expect(s.worn().sort()).toEqual(["b", "j"]);
     expect(s.lib().closet).toEqual(TWINS);
     await s.flushAll();
     expect(await get("library", state())).toMatchObject({ v: 2, data: { closet: TWINS } });
-    s = await open(); expect(s.rack().category).toBe("pants"); expect(s.lib().closet).toEqual(TWINS);
+    s = await open(); expect(s.rack().category).toBe("pants"); expect(s.lib().closet).toEqual(TWINS); expect(s.worn().sort(), "still worn after a refresh").toEqual(["b", "j"]);
   });
 
-  it("cancels, drags, and finds the worn piece again", async () => {
+  it("browses without wearing, drags, and finds the worn piece again", async () => {
     await saved(TWINS);
     const s = await open(), r = s.rack();
-    s.studio().applyItems([]); r.wear("a");
-    r.select("b"); r.cancel(); expect(s.seen()).toEqual(["a"]);
-    r.startDrag("b", 1, 1); r.moveDrag(5, 5, false); expect(r.drop()).toBe(false); expect(s.seen()).toEqual(["a"]);
-    r.startDrag("b", 1, 1); r.moveDrag(5, 5, true); expect(r.drop()).toBe(true); expect(s.items()[0].closetItemId).toBe("b"); expect(s.rack().drag).toBeNull();
+    s.studio().applyItems([]); r.select("a");
+    r.setIndex(1); r.setCategory("shoes"); expect(s.worn()).toEqual(["a"]);
+    // A new piece comes forward on the rack. It is not selected and not worn, so the first press on it wears it.
+    r.lead("b"); expect(s.rack()).toMatchObject({ category: "shirts", selectedId: null, index: 1 }); expect(s.worn()).toEqual(["a"]);
+    r.startDrag("b", 1, 1); r.moveDrag(5, 5, false); expect(r.drop()).toBe(false); expect(s.worn()).toEqual(["a"]);
+    r.startDrag("b", 1, 1); r.moveDrag(5, 5, true); expect(r.drop()).toBe(true); expect(s.worn()).toEqual(["b"]); expect(s.rack().drag).toBeNull();
     r.setCategory("shoes"); expect(r.showWorn("tee")).toBe("shirts"); expect(s.rack()).toMatchObject({ category: "shirts", selectedId: "b", index: 1 });
-    expect(r.select("gone")).toBe(false); expect(r.takeOff("b")).toBe(true); expect(s.seen()).toEqual([]);
-    s.studio().undo(); expect(s.rack().seen).toBeNull(); expect(s.seen()).toEqual(["a"]);
+    expect(r.select("gone")).toBe(false); expect(r.takeOff("b")).toBe(true); expect(s.worn()).toEqual([]);
+    s.studio().undo(); expect(s.worn()).toEqual(["b"]);
+  });
+
+  it("keeps the clothes on until the shape of a pressed photo is made", async () => {
+    const { PHOTO_SHAPES } = await import("@/lib/photo-garment"); PHOTO_SHAPES.ready = true;
+    await saved([own("a", "tee"), own("p", "tee", { garmentId: undefined, image: { kind: "idb", key: "k" } }), own("b", "tee")]);
+    const s = await open(), r = s.rack(), marks = { photoMarks: { front: { neckL: [0.4, 0.1] as [number, number] } } };
+    s.studio().applyItems([]); r.select("a");
+    expect(r.select("p")).toBe(false); expect(s.rack().waiting).toBe("p"); expect(s.worn()).toEqual(["a"]);
+    r.patch("p", marks); expect(s.worn(), "it goes on by itself").toEqual(["p"]); expect(s.rack().waiting).toBeNull();
+    r.select("a"); r.patch("p", { photoMarks: undefined }); r.select("p"); r.select("b"); r.patch("p", marks); expect(s.worn(), "another press wins").toEqual(["b"]);
+  });
+
+  it("gives the trousers back when a dress is swapped for a shirt", async () => {
+    await saved([own("a", "tee"), own("d", "dress"), own("j", "jeans")]);
+    const s = await open(), r = s.rack(), put = (c: "shirts" | "pants" | "dresses", id: string) => { r.setCategory(c); r.select(id); };
+    s.studio().applyItems([]); put("shirts", "a"); put("pants", "j"); put("dresses", "d"); expect(s.worn()).toEqual(["d"]);
+    put("shirts", "a"); expect(s.worn().sort()).toEqual(["a", "j"]);
   });
 
   it("tries a new piece without saving it, then saves it under the same id", async () => {
     await saved(TWINS);
     let s = await open();
     s.studio().applyItems([]);
-    const { item, worn } = s.rack().tryItem(NEW);
-    expect(worn).toBe(true); expect(s.seen()).toEqual([item.id]); expect(s.lib().closet).toHaveLength(4); expect(s.rackPieces()[0]).toMatchObject({ id: item.id, unsaved: true });
-    s.rack().leave(); expect(s.seen()).toEqual([]); expect(s.rackPieces().map((p) => p.id)).toEqual(["a", "b"]);
-    const again = s.rack().tryItem(NEW).item;
+    const item = s.rack().tryItem(NEW);
+    expect(s.worn()).toEqual([]); expect(s.lib().closet).toHaveLength(4); expect(s.rackPieces()[0]).toMatchObject({ id: item.id, unsaved: true });
+    s.rack().leave(); expect(s.rackPieces().map((p) => p.id)).toEqual(["a", "b"]);
+    const again = s.rack().tryItem(NEW); expect(s.rack().select(again.id)).toBe(true); expect(s.worn()).toEqual([again.id]);
     const look = s.rack().saveLook({ name: "Mine" });
     expect(look.items[0].closetItemId).toBe(again.id); expect(s.rack().tries).toEqual([]);
     s = await open();
@@ -132,21 +150,21 @@ describe("rack store", () => {
     s.rack().setPieceCategory(again.id, "hoodies"); s = await open(); s.rack().setCategory("hoodies"); expect(s.rackPieces().map((p) => p.id)).toEqual([again.id]);
   });
 
-  it("previews a styled look but keeps what is kept, and does not take a tried piece for an owned one", async () => {
+  it("wears a styled look but keeps what is kept, and does not take a tried piece for an owned one", async () => {
     await saved(TWINS.map((c) => ({ ...c, laundry: "clean" as const })));
     const s = await open(), r = s.rack();
-    s.studio().applyItems([]); const { item } = r.tryItem(NEW); r.cancel();
+    s.studio().applyItems([]); const item = r.tryItem(NEW);
     for (const l of r.styleMe().looks) expect(l.itemIds).not.toContain(item.id);
-    r.wear("b"); r.toggleKept("b");
+    r.setCategory("shirts"); r.select("b"); r.toggleKept("b");
     const { looks } = r.styleMe(); expect(looks.length).toBeGreaterThan(0);
     for (const l of looks) expect(l.itemIds).toContain("b");
-    r.preview(looks[0].items); expect(s.seen()).toContain("b"); expect(s.rack().seen?.some((i) => i.locked)).toBe(false); expect(s.items()).toHaveLength(1);
+    const past = s.studio().past.length; r.wearAll(looks[0].items); expect(s.worn()).toContain("b"); expect(s.items().some((i) => i.locked)).toBe(false); expect(s.studio().past).toHaveLength(past + 1);
   });
 
   it("shows sample clothes only on request and adds none of them", async () => {
     const s = await open(), r = s.rack();
     r.setCategory("shoes"); expect(s.rackPieces()).toEqual([]);
-    r.setSamples(true); expect(r.select("sample:loafers")).toBe(true); expect(s.seen()).toContain("loafers");
+    r.setSamples(true); expect(r.select("sample:loafers")).toBe(true); expect(s.worn()).toContain("loafers");
     r.setCategory("shoes"); expect(s.rack().samples).toBe(false); expect(s.lib().closet).toEqual([]);
   });
 });

@@ -84,7 +84,7 @@ export async function eraseLocalData(): Promise<void> {
 export { useStudio, type StudioState } from "./studio";
 export { useRotation, useRotationLooks, rotationLooks, rotationProgress, type RotationState } from "./rotation";
 export { useLens, useStageLight, type LensState } from "./lens";
-export { useRackStore, rackPieces, useRackPieces, useRackWorn, useCanUndo, allThings, type RackState, type RackDrag } from "./rack";
+export { useRackStore, isWorn, rackPieces, useRackPieces, useRackWorn, useCanUndo, allThings, type RackState, type RackDrag } from "./rack";
 export { rackCategoryOf } from "@/lib/rack";
 export { useStageItems } from "./stage-items";
 export { useWardrobe, useRack, currentRack, railFor, categoryOf, isWardrobeCategory, type WardrobeState } from "./wardrobe";

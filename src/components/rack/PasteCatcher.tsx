@@ -7,7 +7,7 @@ const imageOf = (d: DataTransfer | null) => [...(d?.files ?? [])].find((f) => f.
 
 /** Ctrl+V or a dropped file anywhere on the main screen: the picture becomes a piece. Pasting into a text field stays what it is. */
 export function PasteCatcher() {
-  const path = usePathname(), [over, setOver] = useState(false), on = path === "/";
+  const path = usePathname(), [over, setOver] = useState(false), on = path === "/" || path === "/wardrobe" || path === "/studio";
   useEffect(() => {
     if (!on) return;
     const take = (f: File) => {

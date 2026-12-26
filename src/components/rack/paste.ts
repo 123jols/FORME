@@ -51,7 +51,7 @@ async function take(file: File, known?: Known): Promise<void> {
     useRackStore.getState().lead(saved.id);
     useTaking.setState({ now: null }); job = null;
     const undo = () => { useRackStore.getState().takeOff(saved.id); useLibrary.getState().removeClosetItem(saved.id); };
-    toast(scan.cutout ? [`${saved.name} is on your rack.`, ...scan.problems.slice(0, 1).map((p) => ADVICE[p])].join(" ") : "The background could not be removed. A photo on a plain wall or floor works better.", { action: { label: scan.cutout ? "Undo" : "Remove", run: undo } });
+    toast(scan.cutout ? [`On your rack: ${saved.name}.`, ...scan.problems.slice(0, 1).map((p) => ADVICE[p])].join(" ") : "The background could not be removed. A photo on a plain wall or floor works better.", { action: { label: scan.cutout ? "Undo" : "Remove", run: undo } });
     // Its shape is made next. It only comes forward; putting it on is the person's own press.
     if (scan.cutout && canPrepare(saved)) wearPiece(saved.id, { again: true, put: (id) => { const c = useLibrary.getState().closet.find((x) => x.id === id); return !!c && isWearable(c, useGarmentStore.getState().byId); }, onWorn: () => {} });
   } catch (e) {

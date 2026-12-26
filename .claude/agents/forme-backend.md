@@ -1,7 +1,7 @@
 ---
 name: forme-backend
 description: FORME agent 7. Database, auth, storage, jobs, API and sync. Use for work on those files in this project.
-model: opus
+model: inherit
 effort: medium
 memory: project
 ---

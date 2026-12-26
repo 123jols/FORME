@@ -3,7 +3,7 @@ import type { GarmentDef, RackPiece } from "@/contracts";
 import { beat, createCarry, createGlide, createRack, mix, swayFor, type Carry, type Rack } from "@/motion/wardrobe";
 import { useGarmentStore } from "@/state/garments";
 import { useLibrary } from "@/state/library";
-import { rackPieces, useRackStore } from "@/state/rack";
+import { isWorn, rackPieces, useRackStore } from "@/state/rack";
 import { onCloth } from "../photo";
 import type { ModeFrame, ModeHost, ModePointer, ModeRoom, MountMode, StageMode } from "../stage/mode";
 import type { StageRect } from "../types";
@@ -346,7 +346,8 @@ export class RackScene implements StageMode {
       rack.rail.release(t);
       if (p.kind === "tap" && !cancelled && p.hit >= 0) {
         const { id } = this.list[p.hit];
-        if (p.hit === rack.rail.target && s.selectedId === id) s.setInspecting(true);
+        // The front piece is worn like any other; only one that is on already is looked at closer.
+        if (p.hit === rack.rail.target && isWorn(id)) s.setInspecting(true);
         else { this.asked = id; rack.rail.goTo(p.hit); s.select(id); this.written = useRackStore.getState().index; }
       }
     } else if (p.kind === "tap" && !cancelled) s.setInspecting(false);

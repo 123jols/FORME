@@ -169,7 +169,7 @@ export function createWardrobe(body: FigureBody, o: WardrobeOptions): Wardrobe {
     if (busy && !frame && !disposed) frame = requestAnimationFrame(tick); // keeps `last`, so the time this frame took counts too
     arrive();
   }
-  let waiting: (() => void)[] = [];
+  const waiting: (() => void)[] = [];
   /** Lets go of everyone who waits for `solid`, once it is true. */
   function arrive(): void { if (disposed || [...worn.values()].every((w) => w.opacity === 1)) for (const f of waiting.splice(0)) f(); }
   const solid = () => new Promise<void>((ok) => { waiting.push(ok); arrive(); });

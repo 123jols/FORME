@@ -56,3 +56,4 @@ docs/reference/
 # QA screenshots: large, and some show reference images
 /screens/
 __pycache__/
+.dev.log

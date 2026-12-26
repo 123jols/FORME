@@ -9,8 +9,8 @@ export function StyleMe() {
   const [on, setOn] = useState<StyleId | null>(null), [said, setSaid] = useState<string[]>([]);
   const mine = allThings().filter((c) => worn.has(c.id));
   const wear = (id: StyleId) => {
-    const { styleMe, preview } = useRackStore.getState(), a = styleMe(), look = a.looks.find((l) => l.id === id);
-    if (look) preview(look.items);
+    const { styleMe, wearAll } = useRackStore.getState(), a = styleMe(), look = a.looks.find((l) => l.id === id);
+    if (look) wearAll(look.items);
     const wanted = look ? allThings().filter((c) => look.wanted.includes(c.id)) : [];
     setOn(look ? id : null);
     setSaid([...(wanted.length ? [`Not yours yet: ${wanted.map((c) => c.name).join(", ")}.`] : []), ...(look ? [] : a.notes.length ? a.notes : ["There are not enough different clothes for this one yet."])]);

@@ -12,8 +12,9 @@ import { Dialog } from "@/components/ui/Dialog";
 import { usePhone } from "@/components/ui/use-phone";
 import type { RackPiece } from "@/contracts";
 import { RACK_CATEGORIES } from "@/data/rack";
+import { useGarmentStore } from "@/state/garments";
 import { useOpened } from "@/motion/use-opening";
-import { useCanUndo, useGarments, useHydrated, useRackPieces, useRackStore, useRackWorn, useRotation, useClosetSpace } from "@/state";
+import { useCanUndo, useGarments, useHydrated, useLibrary, useRackPieces, useRackStore, useRackWorn, useRotation, useClosetSpace, isWearable, useStudio } from "@/state";
 import { AddClothes } from "./AddClothes";
 import { Arrivals } from "./Arrivals";
 import { CategoryMenu } from "./CategoryMenu";
@@ -41,7 +42,7 @@ export function Rack() {
 function Screen() {
   const phone = usePhone(), { status } = useGarments(), pieces = useRackPieces(), undoable = useCanUndo();
   const category = useRackStore((s) => s.category), front = useRackStore((s) => Math.round(s.index)), inspecting = useRackStore((s) => s.inspecting), samples = useRackStore((s) => s.samples);
-  const { undo, select, setInspecting, setSamples } = useRackStore.getState();
+  const { select, setInspecting, setSamples } = useRackStore.getState(), { undo } = useStudio.getState();
   const [size, setSize] = useState<Size>("normal"), [sheet, setSheet] = useState<"add" | "style" | "test" | { save: string } | null>(null), [saving, setSaving] = useState(false);
   const rack = useRef<HTMLDivElement>(null), figure = useRef<HTMLDivElement>(null);
   const outfits = category === "outfits", { looks, extra } = useOutfits(outfits), at = useRotation((r) => Math.round(r.index)), look = outfits ? looks[at] : undefined;
@@ -50,10 +51,8 @@ function Screen() {
     folded: (phone && size === "folded") || outfits || checking || !!taking, extra: checking ? undefined : extra,
     insets: checking ? (phone ? { top: 24, right: 0, bottom: foot + 8, left: 0 } : { top: 48, right: 344, bottom: 40, left: 0 }) : undefined,
   });
-  useEffect(() => () => { endFitCheck(); useRackStore.getState().cancel(); }, []);
+  useEffect(() => () => endFitCheck(), []);
 
-  // Messages stand just above the rack, whatever its height.
-  useEffect(() => { document.documentElement.style.setProperty("--rack-room", outfits ? "8dvh" : { folded: "0px", normal: "25dvh", large: "46dvh" }[size]); }, [size, outfits]);
   const openTest = useCallback(() => setSheet("test"), []), openSave = useCallback((save: string) => setSheet({ save }), []);
 
   // The words belong to the piece that stands in front, whether it was pressed, swiped to or there from the start.
@@ -148,16 +147,16 @@ function Modes() {
 }
 
 function PieceLine({ piece, onDetails }: { piece: RackPiece; onDetails(): void }) {
-  const worn = useRackWorn().has(piece.id), trying = useRackStore((s) => s.seen !== null), preparing = usePreparing((s) => s.items[piece.id]), c = piece.thing;
-  const { wear, saveTry } = useRackStore.getState();
-  const note = preparing?.step === "working" ? null : preparing?.step === "stuck" ? (preparing.why === "unsure" ? "The shape is not clear" : "No shape could be made from this photo") : !piece.item && !(c && canPrepare(c)) ? "No 3D shape yet" : piece.unsaved ? "Not saved" : piece.wanted ? "Not yours yet" : piece.inWash ? "In the wash" : piece.sample ? "Sample" : piece.test ? "Test piece" : null;
+  const worn = useRackWorn().has(piece.id), preparing = usePreparing((s) => s.items[piece.id]), waiting = useRackStore((s) => s.waiting === piece.id), c = piece.thing;
+  const { takeOff, saveTry } = useRackStore.getState();
+  const note = preparing?.step === "working" ? null : preparing?.step === "stuck" ? (preparing.why === "unsure" ? "The shape is not clear" : "No shape found yet") : !piece.item && !(c && canPrepare(c)) ? "No 3D shape yet" : piece.unsaved ? "Not saved" : piece.wanted ? "Not yours yet" : piece.inWash ? "In the wash" : piece.sample ? "Sample" : piece.test ? "Test piece" : null;
   return (
     <div className="flex min-h-hit w-full min-w-0 items-center gap-x-5">
       <span className="grid min-w-0"><span data-testid="rack-name" className="truncate">{piece.name}</span>
-        {preparing?.step === "working" ? <span role="status" data-testid="wear-preparing" className="truncate text-small text-muted">Preparing your {c ? nounOf(c) : "piece"}</span> : note && <span data-testid="rack-note" className="truncate text-small text-muted">{note}</span>}</span>
+        {preparing?.step === "working" ? <span role="status" data-testid="wear-preparing" className="truncate text-small text-muted">Preparing your {c ? nounOf(c) : "piece"}{waiting ? ", then it goes on" : ""}</span> : note && <span data-testid="rack-note" className="truncate text-small text-muted">{note}</span>}</span>
       <span className="ml-auto flex shrink-0 items-center gap-x-4 md:ml-0 md:gap-x-5">
         {preparing?.step === "working" && <button type="button" className="btn text-muted" onClick={() => stopPreparing(piece.id)}>Stop</button>}
-        {piece.item && (!worn || trying) && <button type="button" data-testid="rack-wear" className="btn btn-solid max-md:min-w-0 max-md:px-4" onClick={() => { if (wear(piece.id)) toast(`${piece.name} is on the mannequin`); }}>Wear This</button>}
+        {worn && <button type="button" data-testid="rack-take-off" className="btn" onClick={() => takeOff(c?.id ?? piece.garment?.id ?? piece.id)}>Take off</button>}
         {piece.unsaved && <button type="button" data-testid="rack-save-piece" className="btn" onClick={() => { saveTry(piece.id); toast(`${piece.name} is on your rack`); }}>Save to Rack</button>}
         {c && !piece.unsaved && <button type="button" data-testid="rack-favorite" aria-label="Favorite" aria-pressed={c.favorite} className="grid size-11 place-items-center text-muted aria-pressed:text-ink [&[aria-pressed=true]_svg]:fill-current" onClick={() => useClosetSpace.getState().toggleFavorite(c.id)}><Icon name="heart" /></button>}
         {c && <button type="button" data-testid="rack-details" className="btn" onClick={onDetails}>{preparing?.step === "stuck" ? "Correct the shape" : "Details"}</button>}
@@ -171,7 +170,7 @@ function usePhotoShape(piece: RackPiece | null) {
   const c = piece?.thing, wants = !!c && !c.photoMarks?.front && !c.garmentId && canPrepare(c), id = c?.id;
   useEffect(() => {
     if (!wants || !id || usePreparing.getState().items[id]) return;
-    // By the time it is ready the person may be looking at something else; then it only waits on the rack.
-    wearPiece(id, { again: true, put: (x) => useRackStore.getState().selectedId !== x || useRackStore.getState().select(x), onWorn: () => {} });
+    // Making the shape dresses nobody: only a press on the rack does.
+    wearPiece(id, { again: true, put: (x) => { const c = useLibrary.getState().closet.find((i) => i.id === x); return !!c && isWearable(c, useGarmentStore.getState().byId); }, onWorn: () => {} });
   }, [wants, id]);
 }
