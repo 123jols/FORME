@@ -1,9 +1,12 @@
 /** Supabase Auth. Written against the installed client; not yet tried on a hosted project. */
+import { randomBytes } from "node:crypto";
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseConfig } from "../config";
+import { systemTx } from "../db";
 import { HttpError, unavailable } from "../security";
 import { hasTicket } from "./ticket";
+import { nameNew } from "./name";
 import type { AuthAdapter, SessionUser, SignInService } from "./types";
 
 const outage = () => unavailable("The account service is not reachable. Please try again.");
@@ -32,17 +35,37 @@ function lately(amr: unknown, methods: string[]): boolean {
 }
 const SERVICES: SignInService[] = ["google", "apple"];
 let known: { until: number; list: SignInService[] } | null = null;
+/** Known to nobody, and with every kind of character a project may ask for. */
+const noPassword = () => `${randomBytes(32).toString("base64url")}aA1!`;
+/**
+ * Supabase keeps the first password when somebody signs up again before the address is confirmed. Which of the two owns the address is not known,
+ * so neither password counts and the person who opens the link chooses a new one.
+ */
+async function contest(userId: string): Promise<void> {
+  const { error } = await adminClient().auth.admin.updateUserById(userId, { password: noPassword(), app_metadata: { choose_password: true } });
+  if (error) throw outage();
+}
 const confirmUrl = () => `${supabaseConfig()!.origin}/api/auth/confirm`;
 
 export const supabaseAuth: AuthAdapter = {
-  async signUp(request, email, password) {
-    const { client, cookies } = open(request);
-    const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: confirmUrl() } });
+  async signUp(request, email, password, name) {
+    const { client, cookies } = open(request), signup = randomBytes(16).toString("hex");
+    const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: confirmUrl(), data: { signup } } });
     if (error) {
+      // A mail to this address left a moment ago, or the project sent too many. Saying so would tell that the address is known.
+      if (error.code === "over_email_send_rate_limit") {
+        const [open] = await systemTx((q) => q<{ id: string }>("select id from auth.users where lower(email) = lower($1) and email_confirmed_at is null", [email]));
+        if (open) await contest(open.id);
+        return { user: null, cookies: [], needsConfirmation: true };
+      }
       if (error.code === "user_already_exists" || error.code === "email_exists") return { user: null, cookies: [], needsConfirmation: true };
       if (error.code === "weak_password") throw new HttpError(400, "weak_password", "That password is too easy to guess.");
       throw outage();
     }
+    // An account made by an earlier signup still carries that one's mark. Without identities it is an owner's, who only gets a mail.
+    if (!data.session && data.user?.identities?.length && data.user.user_metadata?.signup !== signup) await contest(data.user.id);
+    // Only the signup that made the account names it.
+    if (name && data.user?.user_metadata?.signup === signup) await systemTx((q) => nameNew(q, data.user!.id, name));
     return data.session ? { user: person(data.user), cookies: cookies() } : { user: null, cookies: cookies(), needsConfirmation: true, ...(data.user ? { madeId: data.user.id } : {}) };
   },
   async resend(request, email) {
@@ -89,11 +112,19 @@ export const supabaseAuth: AuthAdapter = {
     return cookies();
   },
   async confirm(request, tokenHash, type, here) {
-    const { client, cookies } = open(request);
-    const { data } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
-    if (type === "recovery" || (data.user?.email && here(data.user.email))) return { user: person(data.user), cookies: cookies() };
-    if (data.session) await client.auth.signOut({ scope: "local" });
-    return { user: person(data.user), cookies: [] };
+    const signedIn = (await supabaseAuth.current(request)).user, { client, cookies } = open(request);
+    const { data } = await client.auth.verifyOtp({ token_hash: tokenHash, type }), user = data.user;
+    if (!user || !data.session) return { user: null, cookies: [] };
+    const other = !!signedIn && signedIn.id !== user.id;
+    // The link that confirms an address may be a reset link. The password from before is then not known to be the owner's.
+    if (type === "recovery" && Date.now() - Date.parse(user.email_confirmed_at ?? "") < FRESH_SECONDS * 1000) {
+      const { error } = await client.auth.updateUser({ password: noPassword() });
+      if (error) { await client.auth.signOut({ scope: "local" }); throw outage(); }
+    }
+    if (!other && (type === "recovery" || (user.email && here(user.email)))) return { user: person(user), cookies: cookies(), choose: user.app_metadata?.choose_password === true };
+    await client.auth.signOut({ scope: "local" });
+    // Supabase has used the link up by now, so the page has to offer a new one.
+    return type === "recovery" ? { user: null, cookies: [], other } : { user: person(user), cookies: [] };
   },
   async services() {
     if (known && known.until > Date.now()) return known.list;

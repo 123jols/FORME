@@ -49,7 +49,7 @@ function Table() {
   useStageOverrides(useMemo<StageOverrides>(() => ({
     layout: split2 ? "split" : sides.length > 1 ? "side" : "single", split,
     insets: phone ? { top: 104, right: 0, bottom: 48 + 132, left: 0 } : { top: 128, right: 0, bottom: 132, left: 0 },
-    figures: sides.map((s, i) => ({ id: IDS[i], items: s.look.items, pose: s.look.pose, measurements: body.measurements, finish: body.finish, ...(mode === "back" && i ? { yaw: Math.PI } : {}) })),
+    figures: sides.map((s, i) => ({ id: IDS[i], items: s.look.items, pose: s.look.pose, measurements: body.measurements, model: body.model, finish: body.finish, ...(mode === "back" && i ? { yaw: Math.PI } : {}) })),
   }), [split2, split, sides, phone, body, mode]));
 
   // The words stand under the figures, wherever the camera put them.

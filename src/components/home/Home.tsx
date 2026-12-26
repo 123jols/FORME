@@ -69,7 +69,7 @@ function Screen() {
   const showing: Showing = !idea || same ? "now" : chosen ?? (localDay(new Date(outfit.updatedAt)) === localDay(now) ? "now" : "today"), today = showing === "today" ? idea : undefined;
   useStageOverrides(useMemo<StageOverrides>(() => ({
     insets: phone ? { top: 104, right: 0, bottom: NAV + PEEK + 116, left: 0 } : { top: 76, right: Math.round(innerWidth * 0.26), bottom: 28, left: Math.round(innerWidth * 0.3) },
-    ...(today ? { figures: [{ id: "main", items: today.items, pose: outfit.pose, measurements: body.measurements, finish: body.finish }] } : {}),
+    ...(today ? { figures: [{ id: "main", items: today.items, pose: outfit.pose, measurements: body.measurements, model: body.model, finish: body.finish }] } : {}),
   }), [phone, today, outfit.pose, body]));
 
   const toRack = (id: string) => { aimRack({ garmentId: id }); router.push("/wardrobe"); };

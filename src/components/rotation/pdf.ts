@@ -9,7 +9,7 @@ export async function lookbookPdf(looks: Outfit[], garments: GarmentDef[], signa
   const stage = stageControls(), before = useStageView.getState().overrides, { body } = useStudio.getState();
   if (!stage) throw new Error("The mannequin is still loading. Try again in a moment.");
   const wear = async (look: Outfit) => {
-    const mine: StageOverrides = { ...before, layout: "single", figures: [{ id: "main", items: look.items, pose: look.pose, measurements: body.measurements, finish: body.finish }] };
+    const mine: StageOverrides = { ...before, layout: "single", figures: [{ id: "main", items: look.items, pose: look.pose, measurements: body.measurements, model: body.model, finish: body.finish }] };
     useStageView.setState({ overrides: mine });
     // React hands the new outfit to the stage in the next frame; only then is there something to wait for.
     await frame(); await frame(); await stage.ready();

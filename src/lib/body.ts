@@ -1,5 +1,5 @@
 import type { BodyKey, BodyMeasurements, BodyModel, BodyProfile, BodyRegion, BodyShape, ExtraMeasure, MeasurementKey, SilhouetteId, StoredMeasure } from "@/contracts";
-import { DEFAULT_MEASUREMENTS as D, EXTRA_FIT, EXTRA_MEASURES, MODEL_RANGES, MODELS, RANGES, REGIONS, SHAPES, SILHOUETTES, SOLVED, type Range } from "@/data/body";
+import { DEFAULT_MEASUREMENTS as D, EXTRA_FIT, EXTRA_MEASURES, MODEL_GIRTHS, MODEL_RANGES, MODELS, RANGES, REGIONS, SHAPES, SILHOUETTES, SOLVED, type Range } from "@/data/body";
 
 /** What a measure may be. With a model, the wheels should use this instead of RANGES. */
 export const rangeOf = (key: BodyKey, model?: BodyModel): Range => (model && MODEL_RANGES[model][key]) || RANGES[key];
@@ -24,7 +24,7 @@ export function estimate(height: number, weight: number, proportion: number, sil
   const shape = shapeFor(silhouette, model)?.shape ?? {};
   const out = { ...D, height, weight, proportion };
   for (const k of Object.keys(WEIGHT_RESPONSE) as Girth[])
-    out[k] = D[k] * h * mass ** WEIGHT_RESPONSE[k] * (1 + FEMININE[k] * f) * (shape[k] ?? 1);
+    out[k] = D[k] * h * mass ** WEIGHT_RESPONSE[k] * (1 + FEMININE[k] * f) * (shape[k] ?? 1) * ((model && MODEL_GIRTHS[model][k]) ?? 1);
   // Taller people carry slightly more of their height in the legs; the torso takes what is left below the neck.
   out.leg = D.leg * h ** 1.08;
   out.torso = height - out.leg - (D.height - D.leg - D.torso) * h;

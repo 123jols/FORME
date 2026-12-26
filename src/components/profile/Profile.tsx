@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { Page } from "@/components/ui/Page";
 import { isOwned, isSample } from "@/lib/owned";
 import { refreshAccount, useAccount } from "@/lib/sync";
 import { useLibrary } from "@/state";
+import { linkResult, type LinkResult } from "./link-result";
 import { DataQuestion, NewPassword, SignIn, SignOutButton, SyncStatus } from "./Account";
 import { Notices } from "./Notices";
 import { PublicProfile } from "./PublicProfile";
@@ -17,6 +18,9 @@ const PLACES: Place[] = [
 ];
 const MODERATION: Place = { href: "/moderation", name: "Moderation", about: "Posts, comments and profiles waiting for review" };
 
+function LinkNote({ result, onNewLink }: { result: LinkResult; onNewLink?(): void }) {
+  return <div className="grid max-w-md justify-items-start gap-2"><p role={result.bad ? "alert" : "status"}>{result.text}</p>{result.step === "sign-out" ? <SignOutButton /> : result.step === "new-link" && onNewLink && <button type="button" className="btn" onClick={onNewLink}>Send me a new link</button>}</div>;
+}
 export function Profile() { return <Page title="Profile" back={null}><Suspense fallback={null}><Contents /></Suspense></Page>; }
 
 function Contents() {
@@ -24,18 +28,19 @@ function Contents() {
   const link = useSearchParams().get("link"), router = useRouter(), path = usePathname();
   const { looks, closet, collections } = useLibrary();
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+  const [ask, setAsk] = useState(false), result = linkResult(link, status === "signed-in");
   let account: ReactNode;
-  if (status === "signed-in" && user) account = link === "recovery"
+  if (status === "signed-in" && user) account = user.recovering
     ? <div className="grid content-start gap-5"><h2 className="font-display text-title">Choose a new password</h2><NewPassword recovering onDone={() => router.replace(path)} /></div>
     : <div className="grid content-start gap-12">
-        {link === "confirmed" && <p role="status">Your address is confirmed.</p>}
+        {result && <LinkNote result={result} />}
         <DataQuestion />
         <section className="grid gap-1"><p>{user.email}</p><SyncStatus /><div><SignOutButton /></div></section>
         {!question && <>
           <section className="grid gap-3"><h2 className="font-display text-title">Public profile</h2><PublicProfile key={user.id} /></section>
           <section className="grid gap-3"><h2 className="font-display text-title">Notifications</h2><Notices key={user.id} /></section></>}
       </div>;
-  else if (status === "guest") account = <div className="grid content-start gap-6">{link === "expired" && <p role="alert">That link has expired or was already used. Ask for a new one.</p>}{message && <p role="status">{message}</p>}<SignIn /></div>;
+  else if (status === "guest") account = <div className="grid content-start gap-6">{result && <LinkNote result={result} onNewLink={() => setAsk(true)} />}{message && <p role="status">{message}</p>}<SignIn key={String(ask)} start={ask ? "reset" : "in"} /></div>;
   else if (status === "unknown") account = <p role="status" className="text-ink-soft">Checking your account</p>;
   else account = (
     <div className="grid max-w-md content-start gap-3"><h2 className="font-display text-title">On this device</h2>

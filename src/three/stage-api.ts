@@ -16,6 +16,7 @@ export function createStageControls(engine: StageEngine, canvas: HTMLCanvasEleme
   const bounds = (o: StageCapture) => engine.captureBoxes(o);
   return {
     async capture(o) { await engine.ready(); return toPng(await engine.capture(o, o.samples)); },
+    async cutout(o) { await engine.ready(); return toPng(await engine.cutout(o)); },
     bounds,
     anchors(o) {
       const seen = engine.seen(o);
@@ -29,6 +30,10 @@ export function createStageControls(engine: StageEngine, canvas: HTMLCanvasEleme
       for (const [k, v] of Object.entries(engine.boxes(c.width, c.height, undefined, id)))
         r[k] = { x: c.x + v.x * c.width, y: c.y + v.y * c.height, width: v.width * c.width, height: v.height * c.height };
       return r;
+    },
+    tapeLine(key, id) {
+      const c = canvas.getBoundingClientRect();
+      return engine.tapeLine(key, c.width, c.height, id).map((p) => ({ x: c.x + p.x * c.width, y: c.y + p.y * c.height }));
     },
     railBounds() {
       const c = canvas.getBoundingClientRect();

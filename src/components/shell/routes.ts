@@ -6,7 +6,7 @@ export const MAIN: Destination[] = [
 ];
 
 /** Routes that show the shared 3D stage behind their controls. */
-const STAGE = new Set(["/", "/wardrobe", "/studio", "/body", "/compare", "/photoshoot", "/breakdown"]);
+const STAGE = new Set(["/", "/welcome", "/wardrobe", "/studio", "/body", "/compare", "/photoshoot", "/breakdown"]);
 export const usesStage = (path: string) => STAGE.has(path);
 /** The three pages around the dressed mannequin. The opening plays on whichever comes first. */
 export const isMannequinPage = (path: string) => path === "/" || path === "/wardrobe" || path === "/studio";

@@ -35,7 +35,7 @@ function Session() {
   useEffect(() => () => stop.current?.abort(), []);
   useStageOverrides(useMemo<StageOverrides>(() => ({
     insets: phone ? { top: 56, right: 0, bottom: 48 + 150, left: 0 } : { top: 64, right: 0, bottom: 132, left: 0 },
-    ...(pair ? { layout: "side" as const, figures: [0, Math.PI].map((yaw, i) => ({ id: i ? "b" : "main", items: s.outfit.items, pose: s.outfit.pose, measurements: s.body.measurements, finish: s.body.finish, yaw })) } : {}),
+    ...(pair ? { layout: "side" as const, figures: [0, Math.PI].map((yaw, i) => ({ id: i ? "b" : "main", items: s.outfit.items, pose: s.outfit.pose, measurements: s.body.measurements, model: s.body.model, finish: s.body.finish, yaw })) } : {}),
   }), [phone, pair, s.outfit, s.body]));
 
   const { w, h } = SIZES.find((x) => x.id === size) ?? SIZES[0], name = `forme-${fileName(s.outfit.name)}`;

@@ -14,7 +14,9 @@ export function proxy(request: NextRequest) {
     headers.set("Content-Security-Policy", policy);
     headers.set("x-nonce", nonce);
   }
-  const response = NextResponse.next({ request: { headers } });
+  // The development mailbox holds sign-in links. Another site could point its own name at this computer and read them, so only the local names count.
+  const mailbox = /^\/api\/auth\/dev-mail\/*$/i.test(request.nextUrl.pathname) && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(request.headers.get("host") ?? "");
+  const response = mailbox ? NextResponse.json({ error: { code: "not_found", message: "Not found." } }, { status: 404 }) : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   // Links with a secret token must not end up in a search engine.
   if (/^\/(s|api)\//.test(request.nextUrl.pathname)) response.headers.set("X-Robots-Tag", "noindex, nofollow");

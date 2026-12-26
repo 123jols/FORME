@@ -1,8 +1,7 @@
 "use client";
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
-import { say } from "@/components/discover/posts";
 import { toast } from "@/components/shell/toast";
-import { adoptAccountData, api, bringGuestData, signIn, signOut, signUp, syncNow, useAccount } from "@/lib/sync";
+import { adoptAccountData, authMessage, bringGuestData, requestPasswordReset, setNewPassword, signIn, signOut, signUp, syncNow, useAccount } from "@/lib/sync";
 
 const MIN = 10;
 type Mode = "in" | "up" | "reset";
@@ -12,15 +11,15 @@ const TITLE: Record<Mode, string> = { in: "Sign in", up: "Create an account", re
 export function useTask() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (f: () => Promise<unknown>) => { setBusy(true); setError(null); try { await f(); return true; } catch (e) { setError(say(e)); return false; } finally { setBusy(false); } };
+  const run = async (f: () => Promise<unknown>) => { setBusy(true); setError(null); try { await f(); return true; } catch (e) { setError(authMessage(e)); return false; } finally { setBusy(false); } };
   return { busy, error, setError, run };
 }
 export function Field({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<"input">) {
   return <label className="text-small text-ink-soft">{label}<input {...input} className="field" />{hint && <span className="block pt-1 text-muted">{hint}</span>}</label>;
 }
 
-export function SignIn() {
-  const [mode, setMode] = useState<Mode>("in");
+export function SignIn({ start = "in" }: { start?: Mode }) {
+  const [mode, setMode] = useState<Mode>(start);
   const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const { busy, error, setError, run } = useTask();
@@ -31,7 +30,7 @@ export function SignIn() {
     void run(async () => {
       if (mode === "in") await signIn(email, password);
       else if (mode === "up") { if ((await signUp(email, password)).needsConfirmation) setSent("Open the link in the mail we just sent to finish."); }
-      else { await api("/api/auth/password", { json: { email } }); setSent("If that address has an account, a mail with a link is on its way."); }
+      else { await requestPasswordReset(email); setSent("If that address has an account, a mail with a link is on its way."); }
       setPassword("");
     });
   };
@@ -59,7 +58,7 @@ export function NewPassword({ recovering, onDone }: { recovering: boolean; onDon
     <form className="grid max-w-sm gap-5" onSubmit={async (e) => {
       e.preventDefault();
       if (next.length < MIN) { setError(`Use at least ${MIN} characters.`); return; }
-      if (await run(() => api("/api/auth/password", { method: "PUT", json: recovering ? { next } : { current, next } }))) { toast("Password changed. Other devices are signed out."); onDone(); }
+      if (await run(() => setNewPassword(next, recovering ? undefined : current))) { toast("Password changed. Other devices are signed out."); onDone(); }
     }}>
       {!recovering && <Field label="Current password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />}
       <Field label="New password" type="password" autoComplete="new-password" required hint={`At least ${MIN} characters`} value={next} onChange={(e) => setNext(e.target.value)} />

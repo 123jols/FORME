@@ -42,6 +42,7 @@ export async function enter(page, who, mode) {
     let link;
     for (let i = 0; i < 40 && !link; i++) { await page.waitForTimeout(500); link = (await (await page.request.get(`/api/auth/dev-mail?email=${encodeURIComponent(who.email)}`)).json()).mails[0]?.link; }
     await page.goto(link);
+    await go(page, "/profile");
   }
   await page.getByText(who.email).first().waitFor();
 }

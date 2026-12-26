@@ -4,7 +4,7 @@ import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { parseBody } from "../body/data";
 import { refine, split } from "../body/refine";
-import { POSES, poseFor } from "./library";
+import { carriage, POSES, poseFor } from "./library";
 import { solvePose, type PoseBody, type PoseState } from "./solve";
 
 const dir = "public/assets/body", zip = gunzipSync(readFileSync(`${dir}/body.bin.gz`));
@@ -51,4 +51,14 @@ it("draws head and hands finer without leaving gaps", () => {
   // Every open edge of the coarse mesh may be cut in two, and nothing else may open.
   const open = count(data.index, data.index.length, new Map());
   expect(count(out, n, edges)).toBeLessThanOrEqual(open * 2);
+});
+
+it("stands more upright or more relaxed with the posture, with the feet and the height nearly where they were", () => {
+  for (const model of ["female", "male", "neutral"] as const) for (const id of ["relaxed", "pocket", "walk"] as const) {
+    const [loose, own, up] = [0, 0.5, 1].map((posture) => positions(solvePose(body, carriage(poseFor(id, true), model, posture)))), ahead = (p: typeof own) => p.neck_01.z - p.pelvis.z;
+    expect(ahead(loose) - ahead(own), `${model} ${id}`).toBeGreaterThan(0.02); expect(ahead(own) - ahead(up), `${model} ${id}`).toBeGreaterThan(0.01);
+    for (const p of [loose, up]) for (const s of ["l", "r"]) expect(p[`foot_${s}`].distanceTo(own[`foot_${s}`]), `${model} ${id}`).toBeLessThan(0.005);
+    expect(Math.abs(up.head.y - loose.head.y)).toBeLessThan(0.04);
+  }
+  expect(carriage(poseFor("relaxed", true), "male", 0.5)).toBe(poseFor("relaxed", true));
 });

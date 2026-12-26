@@ -60,6 +60,7 @@ export const MEASURE_ENDS: Partial<Record<BodyKey, [low: string, high: string]>>
  */
 export const SOLVED: ReadonlySet<BodyKey> = new Set<BodyKey>([
   "height", "weight", "shoulder", "chest", "bust", "waist", "hip", "arm", "leg", "inseam", "torso", "legToTorso", "thigh", "calf", "neck", "shoe",
+  "underbust", "upperChest", "upperArm", "forearm", "wrist", "waistHeight", "abdomen", "highHip", "knee", "ankle", "footLength", "shoulderSlope", "muscularity", "posture",
 ]);
 export const REGIONS: { id: BodyRegion; name: string; keys: BodyKey[] }[] = [
   { id: "overview", name: "Overview", keys: ["height", "weight"] },
@@ -120,6 +121,14 @@ export const MODELS: { id: BodyModel; name: string; proportion: number; height: 
 ];
 /** Where a model differs from RANGES. The narrowest necks and shoulders measured on women lie below what the old ranges allow at small heights [A2]. */
 export const MODEL_RANGES: Record<BodyModel, Partial<Record<BodyKey, Range>>> = { female: { neck: half(27, 48), shoulder: half(32, 54) }, male: {}, neutral: { neck: half(28, 50), shoulder: half(33, 56) } };
+
+/**
+ * On top of FEMININE in lib/body.ts, only for bodies with a model: without it the start weighs less than asked. Checked against the 104 women near 162 cm and 56 kg in [A2]:
+ * chest 86.7, buttock 94.4, thigh 55.6, calf 34.8. The waist is judged by us, because [A2] tapes it at the navel and FORME at the narrowest point; neutral lies between.
+ */
+export const MODEL_GIRTHS: Record<BodyModel, Partial<Record<Girth, number>>> = {
+  female: { chest: 1.035, waist: 1.05, hip: 1.02, thigh: 1.05, calf: 1.015 }, male: {}, neutral: { chest: 1.015, waist: 1.02, hip: 1.01, thigh: 1.025 },
+};
 
 /** [at 170 cm and 65 kg, power of height, power of weight] */
 type Fit = [at: number, h: number, w: number];

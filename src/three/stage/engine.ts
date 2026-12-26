@@ -2,15 +2,16 @@ import {
   Box3, Color, DoubleSide, Group, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, Raycaster, Vector2, Vector3, WebGLRenderTarget,
   type Mesh, type Object3D, type Scene, type SkinnedMesh, type Texture, type WebGLRenderer,
 } from "three";
-import type { StageCapture } from "@/contracts";
+import type { BodyKey, StageCapture } from "@/contracts";
 import { createMomentum, type Momentum } from "@/motion/momentum";
 import { createLean } from "@/motion/wardrobe";
 import type { BodyData } from "../body/data";
 import { Figure } from "../body/figure";
+import { facing } from "../body/tape";
 import { createWardrobe } from "../garments";
 import { clothOf, onCloth } from "../photo";
 import { createGovernor, type Governor } from "../quality";
-import { VIEW_YAW, type Opening, type StageFigure, type StageOptions, type StageRect, type WardrobeOptions } from "../types";
+import { VIEW_YAW, type Opening, type StageFigure, type StageOptions, type StageRect, type CutoutOptions, type WardrobeOptions } from "../types";
 import { Film, type Backdrop } from "./film";
 import { applyShot, easeShot, frameShot, type Shot } from "./framing";
 import type { ModeHost, ModePointer, StageMode, StageModeId } from "./mode";
@@ -194,7 +195,7 @@ export class StageEngine {
     if (look) {
       const sitting = { look, ready: false }, e = (this.backstage ??= this.hire({ ...look, id: "backstage" }));
       this.sitting = sitting; e.pivot.visible = false;
-      e.figure.setFinish(look.finish); e.figure.setMeasurements(look.measurements); e.figure.setPose(look.pose);
+      e.figure.setFinish(look.finish); e.figure.setMeasurements(look.measurements, look.model); e.figure.setPose(look.pose);
       e.figure.setItems(look.items).catch(() => undefined).then(() => { sitting.ready = true; this.invalidate(); });
     }
     const s = this.sitting, e = this.backstage;
@@ -233,7 +234,7 @@ export class StageEngine {
       this.entries.set(f.id, e);
     }
     const worn = e.spec.items; e.spec = f;
-    e.figure.setFinish(f.finish); e.figure.setMeasurements(f.measurements); e.figure.setPose(f.pose);
+    e.figure.setFinish(f.finish); e.figure.setMeasurements(f.measurements, f.model); e.figure.setPose(f.pose);
     if (fresh || worn !== f.items) this.load(e.figure.setItems(f.items));
   }
 
@@ -473,6 +474,15 @@ export class StageEngine {
     return Object.fromEntries(Object.entries(all).map(([k, b]) => [k, { x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1] }]));
   }
 
+  /** The part of a tape that faces the camera, left to right, 0..1 of the picture. */
+  tapeLine(key: BodyKey, width: number, height: number, figureId?: string): { x: number; y: number }[] {
+    const e = this.entry(figureId), t = e?.figure.tape(key);
+    if (!e || !t || !this.shot || width < 2 || height < 2) return [];
+    const cam = new PerspectiveCamera(), eye = new Vector3();
+    applyShot(cam, this.shot, width, height); eye.setFromMatrixPosition(cam.matrixWorld);
+    return facing(t.points.map((p) => { const depth = p.distanceTo(eye); p.project(cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, depth }; }), t.ring).map(({ x, y }) => ({ x, y }));
+  }
+
   /** The middle of a worn piece as it stands now, world metres. The camera must aim there: a wrist can be 30 cm before the body. */
   private middle(id: string): Vector3 | null {
     const e = this.entry(), all = new Box3(), v = new Vector3();
@@ -544,7 +554,13 @@ export class StageEngine {
   }
 
   /** Renders off screen at any size. The live view waits and is untouched. */
-  async capture(o: StageCapture, samples = CAPTURE): Promise<ImageData> {
+  cutout(o: CutoutOptions): Promise<ImageData> {
+    const ppm = o.height / (o.top - o.bottom), y = (o.top + o.bottom) / 2, focal = (18 * 2 * ppm * o.away) / o.height;
+    const shot: Shot = { x: 0, y, z: 0, eye: y, scale: Math.log(ppm), focal: Math.log(focal), shiftX: 0, shiftY: 0 };
+    return this.capture({ width: Math.round(o.height * 0.75), height: o.height, transparent: true, yaw: o.yaw }, CAPTURE, shot);
+  }
+  /** cut: this shot, and no floor. */
+  async capture(o: StageCapture, samples = CAPTURE, cut?: Shot): Promise<ImageData> {
     while (this.busy) await new Promise((r) => setTimeout(r, 30));
     const live = this.options;
     if (!live) throw new Error("The studio is not ready yet.");
@@ -558,7 +574,8 @@ export class StageEngine {
     try {
       for (const e of this.entries.values()) { e.figure.display(!!o.isolate); e.figure.settle(); if (o.isolate) e.figure.wardrobe?.isolate?.(o.isolate); }
       this.lineUp(this.captureYaw(o));
-      const shot = this.captureShot({ ...o, width: w, height: h }, live);
+      const shot = cut ?? this.captureShot({ ...o, width: w, height: h }, live);
+      if (cut) hide(this.floor.mesh);
       if ((clear || o.background) && this.built) { hide(this.built); this.floor.mesh.visible = !o.isolate; }
       if (o.isolate) {
         hide(this.floor.mesh);

@@ -33,7 +33,7 @@ export function Rotation() {
   // The stage follows useRotation().index by itself, so the figures must not depend on it.
   useStageOverrides(useMemo<StageOverrides>(() => ({
     scene: null, insets: phone ? { top: 64, right: 0, bottom: 170, left: 0 } : { top: 110, right: 312, bottom: 44, left: 0 },
-    ...(looks.length ? { layout: "lineup" as const, figures: looks.map((l) => ({ id: l.id, items: l.items, pose: l.pose, measurements: body.measurements, finish: body.finish })) } : {}),
+    ...(looks.length ? { layout: "lineup" as const, figures: looks.map((l) => ({ id: l.id, items: l.items, pose: l.pose, measurements: body.measurements, model: body.model, finish: body.finish })) } : {}),
   }), [phone, looks, body]));
 
   if (!look) return (

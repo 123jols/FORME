@@ -5,8 +5,8 @@ import { toast } from "@/components/shell/toast";
 import { Choice } from "@/components/ui/Choice";
 import { Page } from "@/components/ui/Page";
 import { nowIso } from "@/lib/id";
-import { deleteAccount, EXPORT_URL, signOut, useAccount } from "@/lib/sync";
-import { eraseLocalData, pickLibrary, useLibrary, usePrefs } from "@/state";
+import { deleteAccount, eraseBrowser, EXPORT_URL, signOut, useAccount } from "@/lib/sync";
+import { pickLibrary, useLibrary, usePrefs } from "@/state";
 import { Field, NewPassword, useTask } from "./Account";
 import { LinksAndBlocks } from "./Links";
 
@@ -63,7 +63,7 @@ function YourData({ signedIn }: { signedIn: boolean }) {
     Object.assign(document.createElement("a"), { href: url, download: "forme-data.json" }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
-  const erase = async () => { if (signedIn) await signOut(); await eraseLocalData(); window.location.replace("/"); };
+  const erase = async () => { if (signedIn) await signOut(); await eraseBrowser(); window.location.replace("/"); };
   return (
     <Group title="Your data">
       <div><button type="button" className="btn" onClick={save}>Download what is in this browser</button><p className="text-small text-muted">Looks, closet, calendar and measurements as a JSON file, without pictures.</p></div>

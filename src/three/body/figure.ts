@@ -1,18 +1,19 @@
 import {
-  Bone, Box3, BufferAttribute, BufferGeometry, Group, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4,
+  Bone, Box3, BufferAttribute, BufferGeometry, Group, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4,
   type Material, type MeshPhysicalMaterial, type Object3D,
 } from "three";
-import type { BodyMeasurements, GarmentDef, MannequinFinish, OutfitItem, PoseId, Slot } from "@/contracts";
+import type { BodyKey, BodyModel, BodyShape, GarmentDef, MannequinFinish, OutfitItem, PoseId, Slot } from "@/contracts";
 import { getGarments } from "@/state/garments";
 import { drapeOverPocket, exposedByPocket, swellOverHand, type PocketArm } from "../poses/drape";
-import { DISPLAY, poseFor } from "../poses/library";
+import { carriage, DISPLAY, poseFor } from "../poses/library";
 import { blendPose, solvePose, type PoseBody, type PoseState } from "../poses/solve";
 import type { FigureBody, StageMeasure, Wardrobe, WardrobeOptions } from "../types";
 import type { BodyData } from "./data";
-import { applyFinish, createFinish, NO_CUT, type Cuts } from "./finish";
+import { applyFinish, createFinish, layerAt, NO_CUT, type Cuts } from "./finish";
 import { lift as liftSkin, refine, split, type Fine } from "./refine";
 import { applyMorphs, morphJoints } from "./shape";
 import { createSolver, type BodySolver } from "./solver";
+import { tapeOn, type TapeOnBody } from "./tape";
 
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 /** Share of the remaining way covered in dt, for a time constant in seconds. */
@@ -58,9 +59,12 @@ export class Figure implements FigureBody {
   readonly delta: Float32Array;
   readonly joints: Float32Array;
   readonly triangles: Uint16Array;
+  readonly skinIndex: Uint8Array; readonly skinWeight: Uint8Array;
   /** Crown to floor without shoes, metres. */ height = 1.72;
   items: readonly OutfitItem[] = [];
-  measurements: BodyMeasurements | null = null;
+  measurements: BodyShape | null = null;
+  private model: BodyModel | undefined;
+  /** Vest and shorts of the base layer. Only bodies that chose their mannequin have one. */ private readonly layer = { value: new Vector2() };
   wardrobe: Wardrobe | null = null;
 
   private readonly solver: BodySolver;
@@ -93,7 +97,7 @@ export class Figure implements FigureBody {
     this.goal = this.weights.slice();
     this.rest = data.position.slice(); this.delta = new Float32Array(n * 3);
     this.joints = new Float32Array(data.joints.flat());
-    this.triangles = data.index; this.exposed = new Uint8Array(n);
+    this.triangles = data.index; this.skinIndex = data.skinIndex; this.skinWeight = data.skinWeight; this.exposed = new Uint8Array(n);
     this.anchors = findAnchors(data);
 
     const bones = data.jointNames.map((name) => { const b = new Bone(); b.name = name; return b; });
@@ -105,9 +109,10 @@ export class Figure implements FigureBody {
     g.setAttribute("normal", new BufferAttribute(new Float32Array(f.count * 3), 3));
     g.setAttribute("skinIndex", new BufferAttribute(f.skinIndex, 4));
     g.setAttribute("skinWeight", new BufferAttribute(f.skinWeight, 4, true));
+    g.setAttribute("aLayer", new BufferAttribute(baseLayer(data, f), 2));
     g.setIndex(new BufferAttribute(new Uint32Array(data.index.length * 4), 1));
     g.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6);
-    this.mesh = new SkinnedMesh(g, createFinish(this.cuts));
+    this.mesh = new SkinnedMesh(g, createFinish(this.cuts, this.layer));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.name = "mannequin";
@@ -125,11 +130,12 @@ export class Figure implements FigureBody {
     if (first || this.o.reducedMotion) applyFinish(this.mesh.material, f); else this.finishLeft = 0.45;
   }
 
-  setMeasurements(m: BodyMeasurements): void {
-    if (this.measurements && same(this.measurements, m)) return;
-    const first = this.measurements === null;
-    this.measurements = { ...m };
-    this.goal = this.solver.solve(m);
+  setMeasurements(m: BodyShape, model?: BodyModel): void {
+    if (this.measurements && this.model === model && same(this.measurements, m)) return;
+    const first = this.measurements === null, stands = this.model !== model || this.measurements?.posture !== m.posture;
+    this.measurements = { ...m }; this.model = model;
+    this.goal = this.solver.solve(m, model); this.dressDown();
+    if (stands && this.poseGoal) this.aim();
     if (first || this.o.reducedMotion) { this.weights.set(this.goal); this.reshaped = true; }
   }
 
@@ -141,11 +147,17 @@ export class Figure implements FigureBody {
   }
 
   async setItems(items: readonly OutfitItem[]): Promise<void> {
-    this.items = items;
+    this.items = items; this.dressDown();
     const { byId } = await getGarments();
     if (this.items !== items) return;
-    this.defs = byId;
+    this.defs = byId; this.dressDown();
     await this.wardrobe?.update(items);
+  }
+
+  /** The base layer covers what no clothes cover. */
+  private dressDown(): void {
+    const on = this.model !== undefined, worn = this.items.map((i) => this.defs[i.garmentId]).filter((g) => g !== undefined), whole = worn.some((g) => /dress|jumpsuit/i.test(g.type));
+    this.layer.value.set(on && !whole && !worn.some((g) => g.slot === "top") ? 1 : 0, on && !whole && !worn.some((g) => g.slot === "bottom") ? 1 : 0);
   }
 
   /**
@@ -171,7 +183,7 @@ export class Figure implements FigureBody {
 
   private aim(): void {
     const body: PoseBody = { names: this.data.jointNames, parents: this.data.parents, joints: this.joints, anchors: anchorPoints(this.anchors, this.rest) };
-    this.poseGoal = solvePose(body, this.onShow ? DISPLAY : poseFor(this.poseId, this.hasPockets));
+    this.poseGoal = solvePose(body, this.onShow ? DISPLAY : carriage(poseFor(this.poseId, this.hasPockets), this.model, this.measurements?.posture));
     this.poseDone = false;
   }
   private jump(): void {
@@ -206,7 +218,7 @@ export class Figure implements FigureBody {
 
   /** Advances every running change. True while something still moves. */
   tick(dt: number): boolean {
-    let moving = false;
+    let moving = false, arrived = false;
     const dressed = this.look();
     if (this.finish && this.finishLeft > 0) {
       this.finishLeft -= dt;
@@ -224,7 +236,7 @@ export class Figure implements FigureBody {
     if (this.pose && this.poseGoal && !this.poseDone) {
       let gap = this.pose.pelvis.distanceTo(this.poseGoal.pelvis) * 4 + Math.abs(this.pose.yaw - this.poseGoal.yaw);
       this.pose.rotations.forEach((q, i) => { gap = Math.max(gap, q.angleTo(this.poseGoal!.rotations[i])); });
-      if (gap < 0.003) { this.jump(); this.poseDone = true; } else { blendPose(this.pose, this.poseGoal, ease(dt, 0.13)); moving = true; }
+      if (gap < 0.003) { this.jump(); this.poseDone = arrived = true; } else { blendPose(this.pose, this.poseGoal, ease(dt, 0.13)); moving = true; }
       this.near = gap < 0.12;
       this.applyPose();
     }
@@ -234,6 +246,7 @@ export class Figure implements FigureBody {
     this.lift += (lift - this.lift) * ease(dt, 0.09);
     if (Math.abs(lift - this.lift) > 1e-4) moving = true; else this.lift = lift;
     this.group.position.y = this.lift;
+    if (arrived) { this.group.updateMatrixWorld(true); this.skeleton.update(); this.wardrobe?.poseChanged?.(); }
     return moving;
   }
 
@@ -328,8 +341,17 @@ export class Figure implements FigureBody {
     this.mesh.geometry.setDrawRange(0, n); index.needsUpdate = true;
   }
 
+  /** Where a tape for this measure lies now, world metres. */
+  tape(key: BodyKey): TapeOnBody | null {
+    const { mesh, skeleton, data } = this;
+    return tapeOn(data, key, this.model, {
+      rest: this.rest, vertex: (v, out) => mesh.getVertexPosition(v, out).applyMatrix4(mesh.matrixWorld),
+      joint: (n, out) => out.setFromMatrixPosition(skeleton.bones[data.jointNames.indexOf(n)].matrixWorld),
+    });
+  }
+
   measure(): StageMeasure {
-    const m = this.solver.measure(this.weights), garments: StageMeasure["garments"] = {};
+    const m = this.solver.measure(this.weights, this.model), garments: StageMeasure["garments"] = {};
     // The shaped cloth itself, before the pose bends it, so that numbers of two bodies can be compared.
     for (const g of this.wardrobe?.group.children ?? []) {
       const all = new Box3();
@@ -337,7 +359,7 @@ export class Figure implements FigureBody {
       const s = all.getSize(new Vector3()).multiplyScalar(100), id: unknown = g.userData.garmentId;
       if (typeof id === "string" && !all.isEmpty()) garments[id] = { width: s.x, height: s.y, depth: s.z };
     }
-    return { heightCm: m.height, chestCm: m.chest, waistCm: m.waist, hipCm: m.hip, garments };
+    return { heightCm: m.height, chestCm: m.chest, waistCm: m.waist, hipCm: m.hip, body: { ...m }, garments };
   }
 
   dispose(): void {
@@ -345,6 +367,22 @@ export class Figure implements FigureBody {
     this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.skeleton.dispose();
     this.group.removeFromParent();
   }
+}
+
+function baseLayer(d: BodyData, f: Fine): Float32Array {
+  const arm = d.jointNames.map((n) => /upperarm|lowerarm|hand|index|middle|ring|pinky|thumb/.test(n)), out = new Float32Array(f.count * 2), n = d.vertexCount, t = d.index;
+  let share = Float32Array.from({ length: n }, (_, v) => [0, 1, 2, 3].reduce((a, k) => a + (arm[d.skinIndex[v * 4 + k]] ? d.skinWeight[v * 4 + k] / 255 : 0), 0));
+  // Evened out along the skin, or the armhole would follow the triangles.
+  for (let s = 0; s < 14; s++) {
+    const sum = new Float32Array(n), count = new Float32Array(n);
+    for (let i = 0; i < t.length; i++) { const a = t[i], b = t[i % 3 === 2 ? i - 2 : i + 1]; sum[a] += share[b]; sum[b] += share[a]; count[a]++; count[b]++; }
+    share = share.map((v, i) => (count[i] ? (v + sum[i] / count[i]) / 2 : v));
+  }
+  for (let v = 0; v < f.count; v++) {
+    const e = (v - f.coarse) * 2, at = (c: number) => (v < f.coarse ? d.position[v * 3 + c] : (d.position[f.ends[e] * 3 + c] + d.position[f.ends[e + 1] * 3 + c]) / 2);
+    out.set(layerAt(at(0), at(1), at(2), v < f.coarse ? share[v] : (share[f.ends[e]] + share[f.ends[e + 1]]) / 2), v * 2);
+  }
+  return out;
 }
 
 function smoothNormals(p: Float32Array, t: Uint16Array, out: Float32Array): void {

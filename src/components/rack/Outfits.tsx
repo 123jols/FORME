@@ -14,7 +14,7 @@ export function useOutfits(on: boolean) {
     return () => useRotation.getState().close();
   }, [on]);
   const extra = useMemo<StageOverrides | undefined>(() => (on && looks.length ? {
-    scene: null, layout: "lineup", figures: looks.map((l) => ({ id: l.id, items: l.items, pose: l.pose, measurements: body.measurements, finish: body.finish })),
+    scene: null, layout: "lineup", figures: looks.map((l) => ({ id: l.id, items: l.items, pose: l.pose, measurements: body.measurements, model: body.model, finish: body.finish })),
   } : undefined), [on, looks, body]);
   return { looks, extra };
 }

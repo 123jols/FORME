@@ -1,4 +1,4 @@
-import { Color, MeshPhysicalMaterial, Vector4 } from "three";
+import { Color, MeshPhysicalMaterial, Vector4, type Vector2 } from "three";
 import type { MannequinFinish } from "@/contracts";
 
 interface Look { color: string; roughness: number; metalness?: number; clearcoat?: number; clearcoatRoughness?: number }
@@ -15,15 +15,28 @@ const FINISHES: Record<MannequinFinish, Look> = {
 /** Planes in the rest pose, left and right: skin beyond them is inside a pocket and not drawn. w beyond any body: off. */
 export interface Cuts { l: Vector4; r: Vector4 }
 export const NO_CUT = 1e3;
-export function createFinish(cuts: Cuts): MeshPhysicalMaterial {
+/** The plain fitted layer of a mannequin without clothes, drawn onto its surface. x: vest, y: shorts, each 0 or 1. */
+export interface Layer { value: Vector2 }
+/** How far inside the vest and inside the shorts a point lies; below zero is outside. `arm` is its share of arm, 0..1. In the space of the base mesh, so the layer keeps its place on every body. */
+export function layerAt(x: number, y: number, z: number, arm: number): [vest: number, shorts: number] {
+  const front = Math.min(1, Math.max(0, (z + 0.05) / 0.13)), neck = Math.hypot(x / 0.1, (y - 1.485) / (0.07 + 0.075 * front)) - 1;
+  return [Math.min(neck * 0.1, (0.42 - arm) * 0.1, y - 0.985, 1.47 - y), Math.min(1.015 - y, y - 0.62, (0.42 - arm) * 0.1)];
+}
+export function createFinish(cuts: Cuts, layer: Layer): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({ name: "mannequin" });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { cutL: { value: cuts.l }, cutR: { value: cuts.r } });
-    s.vertexShader = `varying vec3 vRest;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = position;");
-    s.fragmentShader = `uniform vec4 cutL, cutR; varying vec3 vRest;\n${s.fragmentShader}`.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+    Object.assign(s.uniforms, { cutL: { value: cuts.l }, cutR: { value: cuts.r }, uLayer: layer });
+    s.vertexShader = `attribute vec2 aLayer; varying vec2 vLayer; varying vec3 vRest;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = position; vLayer = aLayer;");
+    s.fragmentShader = `uniform vec4 cutL, cutR; uniform vec2 uLayer; varying vec2 vLayer; varying vec3 vRest; float cloth = 0.0;\n${s.fragmentShader}`.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
       vec4 cut = vRest.x > 0.0 ? cutL : cutR;
       float past = dot(vRest, cut.xyz) - cut.w; // a hand's length only: the plane goes on through the shin and the foot, which shorts leave bare
-      if (past > 0.0 && past < 0.2) discard;`);
+      if (past > 0.0 && past < 0.2) discard;`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec2 edge = max(fwidth(vLayer), vec2(1e-5)) * 0.75, worn = smoothstep(-edge, edge, vLayer) * uLayer;
+        cloth = max(worn.x, worn.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3333)) > 0.25 ? diffuseColor.rgb * vec3(0.60, 0.59, 0.575) : diffuseColor.rgb * 2.2 + 0.035, cloth);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.92, cloth);")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n metalnessFactor *= 1.0 - cloth;");
   };
   return m;
 }

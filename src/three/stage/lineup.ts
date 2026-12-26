@@ -53,7 +53,7 @@ export class LineUp {
 
   /** scenery: everything besides the look itself that changes the picture. */
   set(looks: readonly StageFigure[], scenery: string): void {
-    if (looks !== this.looks || scenery !== this.scenery) this.keys = new Map(looks.map((l) => [l.id, JSON.stringify([l.items, l.pose, l.measurements, l.finish, scenery])]));
+    if (looks !== this.looks || scenery !== this.scenery) this.keys = new Map(looks.map((l) => [l.id, JSON.stringify([l.items, l.pose, l.measurements, l.model, l.finish, scenery])]));
     this.looks = looks; this.scenery = scenery; this.group.visible = looks.length > 0;
   }
   get front(): StageFigure | undefined { return this.looks[Math.min(this.looks.length - 1, Math.max(0, Math.round(this.index)))]; }

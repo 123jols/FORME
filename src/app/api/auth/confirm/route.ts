@@ -9,7 +9,10 @@ export const GET = openRoute({ limit: "signIn" }, async ({ request, url, cookies
   const type = z.enum(["email", "recovery"]).parse(url.searchParams.get("type"));
   const r = await auth().confirm(request, z.string().min(10).max(500).parse(url.searchParams.get("token_hash")), type, (email) => hasTicket(request, "signup", email));
   cookies.push(...r.cookies);
-  if (r.user) cookies.push(type === "recovery" ? giveTicket(request, "recovery", r.user.id) : dropTicket(request, "signup"));
-  const to = !r.user ? AFTER.expired : type === "recovery" ? AFTER.recovery : r.cookies.length ? AFTER.here : AFTER.elsewhere;
+  // Signed in, but without a password that counts.
+  const choose = !!r.user && r.cookies.length > 0 && (type === "recovery" || !!r.choose);
+  if (r.user && type === "email") cookies.push(dropTicket(request, "signup"));
+  if (r.user && choose) cookies.push(giveTicket(request, "recovery", r.user.id));
+  const to = r.other ? AFTER.other : !r.user ? AFTER.expired : choose ? AFTER.recovery : r.cookies.length ? AFTER.here : AFTER.elsewhere;
   return new Response(null, { status: 303, headers: { Location: to } });
 });

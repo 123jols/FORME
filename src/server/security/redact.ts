@@ -4,7 +4,8 @@ const RULES: [RegExp, string][] = [
   [/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, "$1 [secret]"],
   [/\b(sk|pk|sb|sbp|whsec)[-_][\w-]{8,}/g, "[key]"],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, "[token]"],
-  [/([?&](?:sig|token|code|key|secret|password)=)[^&\s"']+/gi, "$1[secret]"],
+  [/([?&](?:sig|token|token_hash|code|key|secret|password)=)[^&\s"']+/gi, "$1[secret]"],
+  [/\b(forme_\w+|sb-[\w.-]+)=[^;\s"',]+/g, "$1=[secret]"],
   // Postgres quotes the offending values: `Key (email)=(x) already exists`, `Failing row contains (...)`.
   [/=\([^)]*\)/g, "=([value])"],
   [/(Failing row contains )\(.*\)/gs, "$1([row])"],

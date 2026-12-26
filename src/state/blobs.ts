@@ -3,6 +3,7 @@ import { createStore as idbStore, get, set, del, clear, keys, type UseStore } fr
 import { useEffect, useState } from "react";
 import type { BlobRef } from "@/contracts";
 import { newId } from "@/lib/id";
+import { checkOwner } from "./persist";
 
 let store: UseStore | undefined;
 const db = () => (store ??= idbStore("forme-blobs", "blobs"));
@@ -11,7 +12,9 @@ const db = () => (store ??= idbStore("forme-blobs", "blobs"));
 interface Stored { type: string; bytes: ArrayBuffer }
 
 export async function putBlob(blob: Blob, key = newId("img")): Promise<BlobRef> {
-  await set(key, { type: blob.type, bytes: await blob.arrayBuffer() } satisfies Stored, db());
+  const bytes = await blob.arrayBuffer();
+  await checkOwner();
+  await set(key, { type: blob.type, bytes } satisfies Stored, db());
   return { kind: "idb", key };
 }
 export async function readBlob(key: string): Promise<Blob | undefined> {

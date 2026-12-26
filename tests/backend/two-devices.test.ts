@@ -221,7 +221,8 @@ describe("a guest and an account", () => {
     a.add(owned("last-minute"));
     await a.sync.signOut();
     expect(a.reloads).toBe(1);
-    expect(await a.kept()).toEqual([]);
+    // Only the random mark that tells other open windows that this browser was erased.
+    expect(await a.kept()).toEqual([["owner", expect.stringMatching(/^[0-9a-f-]{36}$/)]]);
     await a.open();
     expect(a.lib.closet).toEqual([]);
     expect(a.outfit).toEqual(DEFAULT_LOOK);

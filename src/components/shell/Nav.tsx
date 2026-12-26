@@ -10,7 +10,7 @@ import { activeMain, MAIN, type MainId } from "./routes";
 const current = (path: string, id: MainId) => (activeMain(path) === id ? "page" as const : undefined);
 /** Away during the opening and while a Fit Check turns. */
 function useStudioShown() { const opened = useOpened(), checking = useFitCheck((f) => f.phase !== "off"); return opened && !checking; }
-const isHidden = (path: string) => path === "/stage-lab";
+const isHidden = (path: string) => path === "/stage-lab" || path === "/welcome";
 
 export function DesktopNav() {
   const phone = usePhone();

@@ -1,5 +1,5 @@
 "use client";
-import { createStore as idbStore, get, set, update, clear, type UseStore } from "idb-keyval";
+import { createStore as idbStore, promisifyRequest, type UseStore } from "idb-keyval";
 import { create, type StoreApi } from "zustand";
 import type { Parsed } from "./schema";
 
@@ -8,9 +8,47 @@ import type { Parsed } from "./schema";
  *  - nothing is written until the saved value has been read, so defaults can never overwrite a person's data
  *  - a value from a newer app version is left alone and the session becomes read-only
  *  - a value that fails validation is copied aside before anything replaces it
+ *  - storage belongs to one person: a page that holds somebody else's data writes nothing and loads again
  */
 let kv: UseStore | undefined;
 const db = () => (kv ??= idbStore("forme", "state"));
+
+/**
+ * Whose data this is. `user` comes from the note lib/sync keeps about the last sync, the same one its own check reads; null for a guest.
+ * `owner` is new after every erase and missing before the first, so two guests after one another are told apart as well.
+ */
+interface Holder { owner: string | null; user: string | null }
+const OWNER = "owner", SYNC_NOTE = "sync";
+/** What the memory of this page belongs to. */
+let held: Holder | undefined, gone = false;
+/** Thrown when the storage is somebody else's now; any other error means it is blocked or full. */
+export class SomebodyElses extends Error {}
+/** Signing in or deleting the account keeps the data in this browser, so only an erase or another account makes it somebody else's. */
+const foreign = (mine: Holder, now: Holder) => mine.owner !== now.owner || (!!mine.user && !!now.user && mine.user !== now.user);
+function leave(): void {
+  if (gone) return;
+  gone = true;
+  if (typeof window !== "undefined") window.location.reload();
+}
+/** One transaction, so that no erase and no other account can come between the check and `run`. Throws when the storage is somebody else's now. */
+async function own<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => Promise<T>): Promise<T> {
+  if (gone) throw new SomebodyElses();
+  const r = await db()(mode, async (s) => {
+    const done = mode === "readonly" ? null : promisifyRequest(s.transaction);
+    done?.catch(() => {}); // the failed request reports it already
+    const owner: unknown = await promisifyRequest(s.get(OWNER)), note = (await promisifyRequest(s.get(SYNC_NOTE))) as { userId?: string } | undefined;
+    const now: Holder = { owner: typeof owner === "string" ? owner : null, user: note?.userId ?? null };
+    if (held && foreign(held, now)) return null;
+    held = now;
+    const value = await run(s);
+    await done;
+    return { value };
+  });
+  if (!r) { leave(); throw new SomebodyElses(); }
+  return r.value;
+}
+/** Before a picture is stored, see blobs.ts. */
+export const checkOwner = (): Promise<void> => own("readonly", async () => {});
 
 export type PersistStatus = "loading" | "ready" | "unavailable" | "newer-version";
 interface StatusState { stores: Record<string, PersistStatus>; recovered: number; writeError: string | null }
@@ -23,7 +61,7 @@ const PENDING = "forme:pending:";
 const pendingKeys = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith(PENDING)); } catch { return []; } };
 
 const TAB = Math.random().toString(36).slice(2);
-interface Envelope { v: number; savedAt: string; /** which tab wrote it */ by?: string; data: unknown }
+interface Envelope { v: number; savedAt: string; /** which tab wrote it */ by?: string; /** only on what goes through localStorage: whose it is */ of?: Holder; data: unknown }
 const idOf = (e: unknown) => (isEnvelope(e) ? `${e.savedAt} ${e.by ?? ""}` : "");
 const isEnvelope = (x: unknown): x is Envelope =>
   typeof x === "object" && x !== null && typeof (x as Envelope).v === "number" && "data" in x;
@@ -62,17 +100,19 @@ export function persistStore<S extends { hydrated: boolean }, D extends object>(
   function takePending(): Envelope | null {
     try {
       const text = localStorage.getItem(PENDING + o.key), env: unknown = text && JSON.parse(text);
+      // Without a name it is from the version before, which only wrote into storage that was never erased since.
+      if (isEnvelope(env) && held && foreign(env.of ?? { owner: null, user: null }, held)) return null;
       return isEnvelope(env) && env.v <= o.version ? { ...env, v: o.version, data: upgrade(env.data, env.v) } : null;
     } catch { return null; }
   }
   const dropPending = () => { try { localStorage.removeItem(PENDING + o.key); } catch { /* storage is blocked */ } };
   function onHide(): void {
     void write();
-    if (inflight) try { localStorage.setItem(PENDING + o.key, JSON.stringify(inflight)); } catch { /* full or blocked: the normal write may still finish */ }
+    if (inflight && !gone) try { localStorage.setItem(PENDING + o.key, JSON.stringify({ ...inflight, of: held })); } catch { /* full or blocked: the normal write may still finish */ }
   }
 
   async function read(): Promise<{ data: D | null; writable: boolean; savedAt?: string }> {
-    const raw: unknown = await get(o.key, db());
+    const raw: unknown = await own("readonly", (s) => promisifyRequest(s.get(o.key)));
     seen = idOf(raw);
     if (raw === undefined) return { data: null, writable: true };
     if (isEnvelope(raw) && raw.v > o.version) { report(o.key, "newer-version"); return { data: null, writable: false }; }
@@ -81,7 +121,7 @@ export function persistStore<S extends { hydrated: boolean }, D extends object>(
       parsed = o.parse(isEnvelope(raw) ? upgrade(raw.data, raw.v) : upgrade(raw, 0));
     } catch { parsed = null; }
     if (!parsed || parsed.dropped) {
-      await set(`${o.key}:backup:${new Date().toISOString()}`, raw, db());
+      await own("readwrite", (s) => promisifyRequest(s.put(raw, `${o.key}:backup:${new Date().toISOString()}`)));
       usePersistStatus.setState((s) => ({ recovered: s.recovered + (parsed?.dropped ?? 1) }));
     }
     return { data: parsed?.data ?? null, writable: true, ...(isEnvelope(raw) ? { savedAt: raw.savedAt } : {}) };
@@ -91,7 +131,7 @@ export function persistStore<S extends { hydrated: boolean }, D extends object>(
   function write(): Promise<void> {
     if (timer) { clearTimeout(timer); timer = null; }
     const data = o.pick(store.getState());
-    if (!writable || !changed(last, data)) return writing;
+    if (!writable || gone || !changed(last, data)) return writing;
     last = data;
     const env: Envelope = { v: o.version, savedAt: new Date().toISOString(), by: TAB, data };
     inflight = env;
@@ -105,7 +145,7 @@ export function persistStore<S extends { hydrated: boolean }, D extends object>(
       seen = idOf(env);
       return joined ? { ...env, data: joined } : env;
     };
-    writing = writing.then(() => update<unknown>(o.key, next, db())).then(
+    writing = writing.then(() => own("readwrite", async (s) => { await promisifyRequest(s.put(next(await promisifyRequest(s.get(o.key))), o.key)); })).then(
       () => {
         if (inflight === env) { inflight = null; dropPending(); }
         if (newer) { writable = false; report(o.key, "newer-version"); return; }
@@ -113,7 +153,10 @@ export function persistStore<S extends { hydrated: boolean }, D extends object>(
         channel?.postMessage(o.key);
         if (usePersistStatus.getState().writeError) usePersistStatus.setState({ writeError: null });
       },
-      (e: unknown) => { last = null; usePersistStatus.setState({ writeError: e instanceof Error ? e.message : "Saving failed" }); },
+      (e: unknown) => {
+        if (e instanceof SomebodyElses) { inflight = null; return; }
+        last = null; usePersistStatus.setState({ writeError: e instanceof Error ? e.message : "Saving failed" });
+      },
     );
     return writing;
   }
@@ -176,8 +219,8 @@ export function persistStore<S extends { hydrated: boolean }, D extends object>(
   return api;
 }
 
-/** Remove everything FORME stored in this browser, except image blobs (see blobs.ts). */
+/** Remove everything FORME stored in this browser, except image blobs (see blobs.ts). Every page that is open, this one too, stops writing until it is loaded again. */
 export async function clearState(): Promise<void> {
   for (const k of pendingKeys()) localStorage.removeItem(k);
-  await clear(db());
+  await db()("readwrite", (s) => { s.clear(); s.put(crypto.randomUUID(), OWNER); return promisifyRequest(s.transaction); });
 }

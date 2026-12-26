@@ -1,5 +1,5 @@
-import type { PoseId } from "@/contracts";
-import type { ArmSpec, PoseSpec } from "./solve";
+import type { BodyModel, PoseId } from "@/contracts";
+import type { ArmSpec, LegSpec, PoseSpec, V3 } from "./solve";
 
 /** An arm that hangs with a soft elbow, clear of hip and jacket. */
 const hang: ArmSpec = { at: "hipSide", offset: [0.07, 0.018, 0.03], elbow: [0.25, 0, -1], hand: [-6, 14, 4], curl: 0.42 };
@@ -71,11 +71,39 @@ export const DISPLAY: PoseSpec = {
   legs: { l: { foot: [-0.02, 0, 0], turn: 9 }, r: { foot: [-0.02, 0, 0], turn: 9 } },
 };
 
+/** Trouser legs stand off the thigh, so a seated hand rests this much higher on cloth, metres. */
+const ON_CLOTH = 0.04;
 /** Pocket poses need pockets: without trousers the same stance is held with the arms down. */
 export function poseFor(id: PoseId, hasPockets: boolean): PoseSpec {
   const p = POSES[id];
+  if (p.seated && hasPockets) {
+    const up = (a: ArmSpec): ArmSpec => ({ ...a, offset: [a.offset[0], a.offset[1] + ON_CLOTH, a.offset[2]] });
+    return { ...p, arms: { l: up(p.arms.l), r: up(p.arms.r) } };
+  }
   if (hasPockets || !p.pockets) return p;
   const arms = { ...p.arms };
   for (const s of p.pockets) arms[s] = { ...hang, offset: [0.072, 0.018, s === "l" ? 0.035 : 0.015] };
   return { ...p, arms, pockets: undefined };
+}
+
+/**
+ * How this body carries itself in a pose. The female mannequin rests more of her weight on one leg, stands with her feet closer and tucks the pelvis, which takes the hollow out of her back; the neutral one half of that.
+ * posture: 0 relaxed, 0.5 the mannequin's own, 1 upright. The gaze stays level.
+ */
+export function carriage(p: PoseSpec, model?: BodyModel, posture = 0.5): PoseSpec {
+  const f = p.seated ? 0 : model === "female" ? 1 : model === "neutral" ? 0.5 : 0, up = (posture - 0.5) * 2;
+  if (!f && !up) return p;
+  const lean = 1 + 0.6 * f, bend = up > 0 ? -3.5 * up : -4.5 * up, nod = up > 0 ? -3 * up : -5 * up, back = up > 0 ? 5 * up : 7 * up;
+  const shoulder = (s?: V3): V3 => { const [x, y, z] = s ?? [0, 0, 0]; return [x, y + back, z]; };
+  /** The free leg is the one placed less far in: it goes a little forward and turns out, with its knee soft. */
+  const free = (l: LegSpec) => l.foot[0] === Math.max(p.legs.l.foot[0], p.legs.r.foot[0]) && Math.abs(l.foot[2]) < 0.1;
+  const foot = (l: LegSpec): LegSpec => ({ ...l, turn: l.turn + (free(l) ? 3 * f : 0), foot: [l.foot[0] - (Math.abs(l.foot[2]) < 0.1 ? 0.03 : 0.012) * f, l.foot[1], l.foot[2] + (free(l) ? 0.022 * f : 0)] });
+  // Narrower shoulders let the arms fall closer.
+  const arm = (a: ArmSpec): ArmSpec => (a.at === "hipSide" ? { ...a, offset: [a.offset[0] - 0.022 * f, a.offset[1], a.offset[2]] } : a);
+  return {
+    ...p, arms: { l: arm(p.arms.l), r: arm(p.arms.r) }, pelvis: [p.pelvis[0] * lean, p.pelvis[1], p.pelvis[2]], hips: [p.hips[0] - 7 * f, p.hips[1], p.hips[2] * lean],
+    spine: [p.spine[0] + bend + 4.5 * f, p.spine[1], p.spine[2] * lean], neck: [p.neck[0] + nod - f, p.neck[1], p.neck[2]],
+    head: [p.head[0] - (bend + nod) * 0.85 + 3 * f, p.head[1], p.head[2] - 0.8 * f * Math.sign(p.hips[2])],
+    shoulders: up ? { l: shoulder(p.shoulders?.l), r: shoulder(p.shoulders?.r) } : p.shoulders, legs: { l: foot(p.legs.l), r: foot(p.legs.r) },
+  };
 }

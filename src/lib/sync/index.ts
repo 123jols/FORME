@@ -5,7 +5,8 @@ import { create } from "zustand";
 import type { BlobRef, Outfit } from "@/contracts";
 import { eraseLocalData, flushAll, libraryIsEmpty, pickLibrary, readBlob, useLibrary, useStudio, useWardrobe } from "@/state";
 import { loadBlob, putBlob, setRemoteResolver } from "@/state/blobs";
-import { api, ApiError } from "./api";
+import { checkOwner } from "@/state/persist";
+import { api, ApiError, speakFor } from "./api";
 import { picturesOf, withPictures } from "./images";
 import { newShadow, stable, type Shadow, type Snapshot } from "./diff";
 import { runSync, type Local, type Remote, type SyncReport } from "./engine";
@@ -33,8 +34,53 @@ export const useAccount = create<AccountState>(() => ({ status: "unknown", user:
 
 /** Address this browser signed up with, until it is confirmed. Its work then joins without asking again. */
 const JOINING = "joining";
+// async: some browsers throw at once where storage is blocked. Then the question is asked instead.
+const joiner = async () => { try { return await get<string>(JOINING, db); } catch { return undefined; } };
+const setJoiner = async (email: string) => { try { await set(JOINING, email.trim().toLowerCase(), db); } catch { /* blocked */ } };
 const KEY = "sync", db = idbStore("forme", "state");
 const readShadow = async () => (await get<Shadow>(KEY, db)) ?? null;
+/**
+ * Whose data the memory of this page holds: a user id, null for a guest, undefined before startAccount. The note about the last sync says the
+ * same about the storage. When they differ, another tab has erased this browser or signed in somebody else: this page is over.
+ */
+let held: string | null | undefined, leaving = false;
+class Moved extends Error {}
+const matches = (shadow: Shadow | null) => !leaving && (held === undefined || held === (shadow?.userId ?? null));
+const left = () => leaving;
+/** Loads the page again, once, and sends nothing any more. */
+function leave(): void {
+  if (leaving) return;
+  leaving = true;
+  if (timer) { clearTimeout(timer); timer = null; }
+  window.location.reload();
+}
+/**
+ * The user id cannot tell two guests apart, the owner key of the storage can: it is new after every erase. False: stop, store and send nothing,
+ * the page is loading again (persist.ts sees to that). Blocked storage also fails the check, but it holds nobody's data and cannot be read either.
+ */
+async function ours(): Promise<boolean> {
+  if (leaving) return false;
+  try { await checkOwner(); } catch {
+    try { await readShadow(); } catch { return true; }
+    leaving = true;
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+  return !leaving;
+}
+const outdated = () => new ApiError(409, "other_account", "This page was out of date and is loading again. Please try once more.");
+/** Before everything a sync sends or stores. */
+async function still(id: string): Promise<void> {
+  if (!(await ours())) throw new Moved();
+  const shadow = await readShadow();
+  if (held !== id || !shadow || !matches(shadow)) throw new Moved();
+}
+speakFor(() => { const { user, question } = useAccount.getState(); return question === "other-account" && held ? held : user?.id; }, () => void refreshAccount());
+
+const localFor = (id: string): Local => ({
+  ...local,
+  write: async (s) => { await still(id); await local.write(s); },
+  writeShadow: async (s) => { await still(id); await local.writeShadow(s); },
+});
 const local: Local = {
   read: () => {
     const { favorites, recent, memory } = useWardrobe.getState();
@@ -61,8 +107,9 @@ function dress(outfit: Outfit): void {
   s.amend(outfit);
 }
 const remoteFor = (as: string): Remote => ({
-  sync: (r) => api("/api/sync", { json: r, as }),
+  sync: async (r) => { await still(as); return api("/api/sync", { json: r, as }); },
   upload: async (key, kind, image) => {
+    await still(as);
     try { return await api<{ path: string }>(`/api/uploads?kind=${kind}&key=${encodeURIComponent(key)}`, { body: image, as }); } catch (e) {
       if (e instanceof ApiError && e.status === 429) return "later";
       if (e instanceof ApiError && [400, 413, 415, 422].includes(e.status)) return "refused";
@@ -79,17 +126,26 @@ export function syncNow(force = true): Promise<void> {
   if (running) { again = true; return running; }
   return (running = (async () => {
     const { user, question } = useAccount.getState();
-    if (!user || question) return;
+    if (!user || question || leaving) return;
     useAccount.setState({ sync: "syncing" });
     try {
-      const run = () => runSync(local, remoteFor(user.id), user.id, force);
+      const run = async () => {
+        if (!(await ours())) throw new Moved();
+        const shadow = await readShadow();
+        if (!matches(shadow)) throw new Moved();
+        // From here on this browser holds the data of this person.
+        if (!shadow) await local.writeShadow(newShadow(user.id));
+        held = shadow?.userId ?? user.id;
+        return runSync(localFor(user.id), remoteFor(user.id), user.id, force);
+      };
       // One tab at a time.
       const report = navigator.locks ? await navigator.locks.request("forme-sync", run) : await run();
       useAccount.setState({ sync: "idle", syncedAt: new Date().toISOString(), report, message: null });
       if (report.waiting) later(10 * 60_000);
     } catch (e) {
+      if (e instanceof Moved) { useAccount.setState({ sync: "idle" }); return leave(); }
       const known = e instanceof ApiError;
-      if (known && e.code === "other_account") { useAccount.setState({ sync: "idle" }); void refreshAccount(); }
+      if (known && e.code === "other_account") useAccount.setState({ sync: "idle" });
       else if (known && e.status === 401) useAccount.setState({ status: "guest", user: null, sync: "idle", message: ENDED });
       else useAccount.setState({ sync: "failed", message: known ? e.message : "Syncing stopped. Your data is safe in this browser." });
       if (known && e.status !== 401 && e.code !== "other_account") later(Math.max(e.retryAfter * 1000, 60_000));
@@ -97,6 +153,7 @@ export function syncNow(force = true): Promise<void> {
   })().finally(() => { running = null; if (again) { again = false; later(DELAY, false); } }));
 }
 function later(ms: number, force = true): void {
+  if (leaving) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => { timer = null; void syncNow(force); }, ms);
 }
@@ -105,13 +162,17 @@ const nothingHere = () => { const s = local.read(); return libraryIsEmpty(s.libr
 interface Session { available: boolean; reason?: string; services?: SignInService[]; user: AccountUser | null }
 /** Asks the server who is signed in. */
 export async function refreshAccount(): Promise<void> {
+  if (leaving) return;
   let s: Session;
   try { s = await api<Session>("/api/auth/session"); } catch (e) {
     // The page came from a host that only hands out files.
     if (e instanceof ApiError && e.status === 404) return useAccount.setState({ status: "unavailable", user: null, message: "This site has no accounts. Everything you make stays in this browser." });
     useAccount.setState((x) => ({ status: x.user ? x.status : "offline" })); return; }
   if (!s.available) return useAccount.setState({ status: "unavailable", user: null, message: s.reason ?? null });
-  const shadow = await readShadow().catch(() => null), joining = s.user && !shadow ? await get<string>(JOINING, db).catch(() => undefined) : undefined;
+  if (!(await ours())) return;
+  const shadow = await readShadow().catch(() => null);
+  if (!matches(shadow)) return leave();
+  const joining = s.user && !shadow ? await joiner() : undefined;
   if (s.user && joining) await del(JOINING, db);
   const question = !s.user || joining === s.user.email.toLowerCase() ? null : shadow ? (shadow.userId === s.user.id ? null : "other-account") : nothingHere() ? null : "guest-data";
   useAccount.setState({ status: s.user ? "signed-in" : "guest", user: s.user, services: s.services ?? [], message: !s.user && shadow ? ENDED : null, question });
@@ -119,17 +180,25 @@ export async function refreshAccount(): Promise<void> {
 }
 /** Yes to "guest-data": everything made here so far joins the account. */
 export async function bringGuestData(): Promise<void> {
-  if (useAccount.getState().question !== "guest-data") return;
+  if (useAccount.getState().question !== "guest-data" || !(await ours())) return;
   useAccount.setState({ question: null });
   await syncNow();
 }
 /** Replaces what is in this browser by the account's data. */
 export async function adoptAccountData(): Promise<void> {
   const { user } = useAccount.getState();
-  if (!user) return;
+  // What is stored may be the next person's by now, and is not ours to erase.
+  if (!user || !(await ours())) return;
+  leaving = true;
   await eraseLocalData();
   await local.writeShadow(newShadow(user.id));
   restart();
+}
+/** Removes everything stored in this browser and tells the other tabs. Load a page afterwards. */
+export async function eraseBrowser(): Promise<void> {
+  leaving = true;
+  await eraseLocalData();
+  tabs?.postMessage("restart");
 }
 /** The stores still hold the erased person's data, in every open tab. After loading again the page finds what is stored now. */
 function restart(): void {
@@ -142,17 +211,19 @@ export function startAccount(): void {
   if (started) return;
   started = true;
   setRemoteResolver(signedUrl);
-  if (typeof BroadcastChannel !== "undefined") { tabs = new BroadcastChannel("forme:account"); tabs.onmessage = () => window.location.reload(); }
-  void refreshAccount();
+  if (typeof BroadcastChannel !== "undefined") { tabs = new BroadcastChannel("forme:account"); tabs.onmessage = leave; }
+  // Blocked storage keeps nothing of anybody, so there is nothing to mix up.
+  void readShadow().then((s) => { held = s?.userId ?? null; }, () => {}).then(refreshAccount);
   const changed = () => { if (useAccount.getState().user) later(DELAY, false); };
   useLibrary.subscribe(changed);
   useStudio.subscribe((now, before) => { if (now.versions !== before.versions || now.outfit !== before.outfit) changed(); });
   useWardrobe.subscribe((now, before) => { if (now.favorites !== before.favorites || now.recent !== before.recent || now.memory !== before.memory) changed(); });
   window.addEventListener("online", () => void refreshAccount());
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible" || held === undefined) return;
+    void ours().then(async (yes) => { if (yes && !matches(await readShadow())) leave(); }).catch(() => {});
     // The link in the mail may have been opened in another tab.
-    if (useAccount.getState().status === "guest") void get(JOINING, db).then((waiting) => { if (waiting) void refreshAccount(); });
+    if (useAccount.getState().status === "guest") void joiner().then((waiting) => { if (waiting) void refreshAccount(); });
     const at = useAccount.getState().syncedAt;
     if (at && Date.now() - Date.parse(at) > EVERY) void syncNow();
   });
@@ -172,8 +243,9 @@ function once<T>(key: string, run: () => Promise<T>): Promise<T> {
  * is only said in the mail. The link signs in when it is opened in this browser; elsewhere the person signs in with the password.
  */
 export const signUp = (email: string, password: string, name?: string): Promise<{ needsConfirmation: boolean }> => once("up", async () => {
+  if (!(await ours())) throw outdated();
   // Another account's data in this browser never joins by itself.
-  if (!(await readShadow().catch(() => null))) await set(JOINING, email.trim().toLowerCase(), db);
+  if (!(await readShadow().catch(() => null))) await setJoiner(email);
   const r = await api<{ needsConfirmation: boolean }>("/api/auth/sign-up", { json: { email, password, ...(name ? { name } : {}) } });
   if (!r.needsConfirmation) await refreshAccount();
   return r;
@@ -184,7 +256,7 @@ export const resendVerification = (email: string): Promise<void> => once("verify
 export const requestPasswordReset = (email: string): Promise<void> => once("reset", async () => { await api("/api/auth/password", { json: { email } }); });
 /** `current` is left out while user.recovering. Signs out every other device. */
 export const setNewPassword = (next: string, current?: string): Promise<void> => once("password", async () => {
-  await api("/api/auth/password", { method: "PUT", json: { next, ...(current === undefined ? {} : { current }) }, as: useAccount.getState().user?.id });
+  await api("/api/auth/password", { method: "PUT", json: { next, ...(current === undefined ? {} : { current }) } });
   await refreshAccount();
 });
 /** Leaves the page. Only for what useAccount().services lists. */
@@ -196,7 +268,7 @@ export const signIn = (email: string, password: string): Promise<void> => once("
 });
 /** The name the app greets with. */
 export async function setName(name: string): Promise<void> {
-  await api("/api/profile", { method: "PATCH", json: { displayName: name }, as: useAccount.getState().user?.id });
+  await api("/api/profile", { method: "PATCH", json: { displayName: name } });
   useAccount.setState((s) => ({ user: s.user && { ...s.user, name: name.trim() } }));
 }
 /**
@@ -204,14 +276,18 @@ export async function setName(name: string): Promise<void> {
  * be stored it stays, `message` says so, and another account is asked before anything of it moves ("other-account").
  */
 export async function signOut(): Promise<void> {
+  if (leaving) return;
   // A run that began earlier may have missed the last change.
   if (running) await running;
   await syncNow();
+  // Another tab was faster, and this page is loading again.
+  if (left()) return;
   if (timer) { clearTimeout(timer); timer = null; }
   const { sync, report, question, syncedAt } = useAccount.getState();
   const stored = !question && sync === "idle" && !!syncedAt && !!report && !report.waiting && !report.refused && !report.rejected.length;
   await api("/api/auth/sign-out", { method: "POST", json: {} });
-  if (stored) { await eraseLocalData(); restart(); }
+  if (stored && !(await ours())) return;
+  if (stored) { await eraseBrowser(); window.location.reload(); }
   useAccount.setState({ status: "guest", user: null, report: null, question: null, message: stored ? null : "You are signed out. Some things are not in your account yet, so they stay in this browser." });
 }
 /** Pictures that only the account holds come into this browser, so that they outlive it. */
@@ -231,15 +307,19 @@ async function keepPictures(): Promise<void> {
       useLibrary.setState((s) => ({ [kind]: (s[kind] as { id: string }[]).map((r) => (r.id === id ? withPictures(kind, r, pictures) : r)) }));
   }
   const shadow = await readShadow();
+  if (!(await ours())) throw outdated();
   if (shadow && here.size) await local.writeShadow({ ...shadow, images: { ...shadow.images, ...Object.fromEntries([...here].map(([path, key]) => [key, path])) } });
   await flushAll();
 }
 /** Removes the account and everything stored for it. What is in this browser stays, as guest data. No password while user.fresh. */
 export async function deleteAccount(password = ""): Promise<void> {
   if (running) await running;
+  if (!(await ours())) throw outdated();
   await keepPictures();
-  await api("/api/account", { method: "DELETE", json: { password }, as: useAccount.getState().user?.id });
+  await api("/api/account", { method: "DELETE", json: { password } });
+  if (!(await ours())) return;
   await del(KEY, db);
+  held = null;
   useAccount.setState({ status: "guest", user: null, report: null, syncedAt: null, question: null });
 }
 /** Link to a ZIP with everything the account holds. */

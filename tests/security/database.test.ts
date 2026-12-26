@@ -73,6 +73,21 @@ describe("database rules", () => {
     expect(await withUser(ben, (q) => q("select user_id from public.profiles where user_id = $1", [ana]))).toEqual([]);
   });
 
+  it("keeps the chosen mannequin, styles and signup progress to their owner, and progress small", async () => {
+    await systemTx(async (q) => {
+      for (const id of [ana, ben]) await q("insert into public.user_settings (user_id) values ($1) on conflict do nothing", [id]);
+      await q("update public.user_settings set onboarding = '{\"step\": 4}', styles = '[\"tropical\"]', custom_styles = '[\"mine\"]' where user_id = $1", [ana]);
+      await q("update public.body_profiles set model = 'female', look_ids = array['l1'], camera = '{}' where user_id = $1", [ana]);
+    });
+    expect(await withUser(ben, (q) => q("select onboarding, styles, custom_styles from public.user_settings where user_id = $1", [ana]))).toEqual([]);
+    expect(await withUser(ben, (q) => q("select model, look_ids, camera from public.body_profiles"))).toEqual([]);
+    expect(await withUser(ben, (q) => q("update public.user_settings set onboarding = '{\"step\": 1}' where user_id = $1 returning user_id", [ana]))).toEqual([]);
+    await expect(withUser(ben, (q) => q("update public.user_settings set user_id = $1 where user_id = $2", [ana, ben]))).rejects.toThrow(/row-level security|duplicate key/);
+    await expect(withUser(null, (q) => q("select onboarding from public.user_settings"))).rejects.toThrow(/permission denied/);
+    await expect(withUser(ben, (q) => q("update public.user_settings set onboarding = jsonb_build_object('step', repeat('x', 1000)) where user_id = $1", [ben]))).rejects.toThrow(/check constraint/);
+    for (const user of [null, ana]) for (const table of ["local_links", "local_sessions"]) await expect(withUser(user, (q) => q(`select * from auth.${table}`))).rejects.toThrow(/permission denied/);
+  });
+
   it("counts rate limits in the database, across requests", async () => {
     const limit = { limit: 2, windowSec: 60 }, hit = () => rateLimit("database:test", limit).then(() => 200, (e: { status: number }) => e.status);
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);

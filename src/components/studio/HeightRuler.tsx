@@ -5,23 +5,24 @@ import { feetInches, CM_PER_IN, type UnitSystem } from "@/components/wheel/units
 import { RANGES } from "@/data/body";
 
 interface Scale { floor: number; pxPerCm: number; x: number }
-interface Props { height: number; units: UnitSystem; onChange(cm: number): void; onDragStart(): void; onDragEnd(): void }
+interface Props { height: number; range?: { min: number; max: number }; units: UnitSystem; onChange(cm: number): void; onDragStart(): void; onDragEnd(): void }
 
 /** Stands beside the mannequin on the same floor and in the same scale, and follows the camera. */
-export function HeightRuler({ height, units, onChange, onDragStart, onDragEnd }: Props) {
+export function HeightRuler({ height, range = RANGES.height, units, onChange, onDragStart, onDragEnd }: Props) {
   const [scale, setScale] = useState<Scale | null>(null);
   const drag = useRef<{ y: number; height: number; pxPerCm: number } | null>(null);
 
   useEffect(() => {
-    let frame = 0;
+    // The width of the figure is slow to read, so it is asked for only now and then. The height is cheap.
+    let frame = 0, side = 0, readAt = -1e9;
     const read = () => {
       frame = requestAnimationFrame(read);
       const stage = stageControls();
-      const box = stage?.screenBounds().mannequin;
-      if (!stage || !box) return;
+      if (!stage) return;
+      if (performance.now() - readAt > 400) { const box = stage.screenBounds().mannequin; if (!box) return; readAt = performance.now(); side = box.x + box.width; }
       const { floor, pxPerCm } = stage.projectHeight();
       if (!Number.isFinite(pxPerCm) || pxPerCm <= 0) return;
-      const x = Math.min(innerWidth - 84, box.x + box.width + 28);
+      const x = Math.min(innerWidth - 84, side + 28);
       setScale((s) => (s && Math.abs(s.floor - floor) < 0.5 && Math.abs(s.pxPerCm - pxPerCm) < 0.002 && Math.abs(s.x - x) < 0.5 ? s : { floor, pxPerCm, x }));
     };
     read();
@@ -29,7 +30,7 @@ export function HeightRuler({ height, units, onChange, onDragStart, onDragEnd }:
   }, []);
 
   if (!scale) return null;
-  const { min, max } = RANGES.height;
+  const { min, max } = range;
   const imperial = units === "imperial";
   const say = imperial ? (({ feet, inches }) => `${feet}′${inches}″`)(feetInches(height / CM_PER_IN)) : `${Math.round(height)} cm`;
   const ticks = Array.from({ length: Math.floor((height + 8) / 5) + 1 }, (_, i) => i * 5);

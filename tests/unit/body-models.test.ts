@@ -9,12 +9,14 @@ import type { BodyProfile, SilhouetteId } from "@/contracts";
 import { DEFAULT_MEASUREMENTS, DEFAULT_PROFILE, EXTRA_MEASURES, MODELS, REGIONS, SHAPES, SOLVED } from "@/data/body";
 import { bodyValue, estimate, isSet, measuresFor, modelOf, resetBody, resolveBody, withMeasurement, withModel, withoutOverride, withShape, withSilhouette } from "@/lib/body";
 import { bodyProfileSchema, parseLibrary } from "@/state/schema";
-import { parseBody } from "@/three/body/data";
+import { parseBody, withModels } from "@/three/body/data";
 import { createSolver } from "@/three/body/solver";
 import { byId } from "./fixtures";
 
 const dir = join(process.cwd(), "public/assets/body");
-const data = parseBody(JSON.parse(readFileSync(join(dir, "body.json"), "utf8")), new Uint8Array(gunzipSync(readFileSync(join(dir, "body.bin.gz")))).buffer);
+const text = (f: string) => JSON.parse(readFileSync(join(dir, f), "utf8")), bin = (f: string) => new Uint8Array(gunzipSync(readFileSync(join(dir, f))));
+// With the models file, as the app loads it. Without it the solver falls back to the male body.
+const data = withModels(parseBody(text("body.json"), bin("body.bin.gz").buffer), text("models.json"), bin("models.bin.gz"));
 const female = withModel(DEFAULT_PROFILE, "female"), ids = MODELS.map((m) => m.id);
 
 describe("mannequins to start from", () => {
@@ -24,6 +26,11 @@ describe("mannequins to start from", () => {
     expect(female.measurements).toMatchObject({ height: 162, weight: 56, proportion: 1 }); expect(modelOf(DEFAULT_PROFILE)).toBe("male");
     expect(female.measurements.hip - female.measurements.waist).toBeGreaterThan(m.measurements.hip - m.measurements.waist);
   });
+  it("starts near the women measured at that size, and as heavy as asked", () => {
+    const at = (b: BodyProfile, h: number, w: number) => withMeasurement(withMeasurement(b, "height", h), "weight", w), { measurements: m } = at(female, 162, 56);
+    for (const [k, cm] of [["chest", 86.7], ["hip", 94.4], ["thigh", 55.6], ["calf", 34.8]] as const) expect(Math.abs(m[k] - cm), k).toBeLessThan(1.5);
+    for (const b of [at(female, 162, 56), at(female, 168, 60), at(withModel(DEFAULT_PROFILE, "neutral"), 162, 56)]) { const solver = createSolver(data); expect(Math.abs(solver.measure(solver.solve(b.measurements, b.model), b.model).weight - b.measurements.weight)).toBeLessThan(1); }
+  });
   it("keeps what was set when the mannequin or the shape changes", () => {
     let b = withMeasurement(withMeasurement(withMeasurement(female, "height", 158), "weight", 60), "waist", 71);
     b = withShape(b, "pear"); expect(b.measurements).toMatchObject({ height: 158, weight: 60, waist: 71 }); expect(b.silhouette).toBe("pear");
@@ -32,13 +39,13 @@ describe("mannequins to start from", () => {
   });
   it("draws two people with one height and weight differently", () => {
     const base = withMeasurement(withMeasurement(female, "height", 165), "weight", 62), a = withMeasurement(withMeasurement(base, "waist", 66), "hip", 102), b = withMeasurement(withMeasurement(base, "waist", 78), "hip", 92);
-    const solver = createSolver(data), x = solver.measure(solver.solve(a.measurements)), y = solver.measure(solver.solve(b.measurements));
+    const solver = createSolver(data), x = solver.measure(solver.solve(a.measurements, "female"), "female"), y = solver.measure(solver.solve(b.measurements, "female"), "female");
     expect(x.height).toBeCloseTo(y.height, 0); expect(y.waist - x.waist).toBeGreaterThan(10); expect(x.hip - y.hip).toBeGreaterThan(8);
   });
   it("offers shapes the solver can really build", () => {
     const bad: string[] = [];
     for (const m of ids) for (const s of SHAPES[m]) for (const h of [150, 165, 182]) {
-      const b = withShape(withMeasurement(withModel(DEFAULT_PROFILE, m), "height", h), s.id).measurements, solver = createSolver(data), got = solver.measure(solver.solve(b));
+      const b = withShape(withMeasurement(withModel(DEFAULT_PROFILE, m), "height", h), s.id).measurements, solver = createSolver(data), got = solver.measure(solver.solve(b, m), m);
       for (const k of ["height", "shoulder", "chest", "waist", "hip", "thigh", "calf", "neck", "arm", "leg", "inseam", "torso"] as const) if (Math.abs(got[k] - b[k]) > 1.5) bad.push(`${m} ${s.id} ${h} ${k}: want ${b[k]}, got ${got[k].toFixed(1)}`);
     }
     expect(bad).toEqual([]);

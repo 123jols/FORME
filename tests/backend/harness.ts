@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { vi } from "vitest";
 import type { ClosetItem, SavedLook } from "@/contracts";
 import { localAuth } from "@/server/auth/local";
+import { delivered } from "@/server/auth/outbox";
 import { closeDb, systemTx } from "@/server/db";
 
 /** Creating the database takes seconds, more when the machine is busy. Give it to beforeAll. */
@@ -13,7 +14,7 @@ export async function freshBackend(): Promise<() => Promise<void>> {
   const folder = mkdtempSync(join(tmpdir(), "forme-backend-"));
   vi.stubEnv("FORME_DATA_DIR", folder);
   await systemTx((q) => q("select 1"));
-  return async () => { await closeDb(); rmSync(folder, { recursive: true, force: true }); };
+  return async () => { await delivered(); await closeDb(); rmSync(folder, { recursive: true, force: true }); };
 }
 /** An account whose address is confirmed. */
 export async function newUser(name: string): Promise<string> {
